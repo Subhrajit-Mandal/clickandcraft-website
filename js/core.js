@@ -210,10 +210,8 @@ window.CC = (function(){
     if(href.startsWith('#')&&href.length>1){
       a.addEventListener('click',e=>{const el=$(href); if(el){e.preventDefault(); scrollTo(el);}});
     } else if(!a.target && isInternalPage(a)){
-      a.addEventListener('click',e=>{
-        if(a.dataset.go||e.metaKey||e.ctrlKey||reduce||!ball) return;
-        e.preventDefault(); slidePill(a); leaveTo(a);
-      });
+      // plain, instant page change (like switching a browser tab); only the nav pill slides to the clicked link
+      a.addEventListener('click',()=>slidePill(a));
     }
   });
   addEventListener('pageshow',e=>{ if(e.persisted&&ball) gsap.set(ball,{opacity:0}); });
