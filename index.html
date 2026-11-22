@@ -6,6 +6,12 @@
 <title>Click & Craft — Built to stand out.</title>
 <meta name="description" content="Websites, search presence and digital experiences designed to put your brand ahead. Strategy, design and development from Kolkata.">
 <meta name="theme-color" content="#120409">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Click &amp; Craft">
+<meta property="og:title" content="Click & Craft — Built to stand out.">
+<meta property="og:description" content="Websites, search presence and digital experiences designed to put your brand ahead. Strategy, design and development from Kolkata.">
+<meta property="og:image" content="assets/logo.png">
+<meta name="twitter:card" content="summary">
 <script>try{if(sessionStorage.getItem('ccball'))document.documentElement.classList.add('ball-in')}catch(e){}</script>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -47,6 +53,12 @@
     <div class="h-chip c1"><b>#1</b><small>Rank higher. Reach further.</small></div>
     <div class="h-chip c2"><b><span class="up">↑</span> 230%</b><small>Organic traffic</small></div>
     <div class="h-chip c3"><b>98</b><small>Performance score</small></div>
+    <div class="hero-fallback" aria-hidden="true"><div class="hf-card">
+      <div class="hf-bar"><i></i>your brand here</div>
+      <div class="hf-row you"><img src="assets/logo-sm.png" alt=""><div><b>Your Brand — Premium Digital Experiences</b><small>yourbrand.com</small></div><span>#1</span></div>
+      <div class="hf-row"><em>A</em><div><b>Generic Agency — Websites &amp; More</b><small>genericagency.com</small></div><span>#2</span></div>
+      <div class="hf-row"><em>B</em><div><b>Business Directory: Top 50</b><small>directory.example.com</small></div><span>#3</span></div>
+    </div></div>
     <div class="hero-progress">SCROLL <i><b id="heroBar"></b></i></div>
   </div>
 </section>
@@ -146,6 +158,8 @@ const REVIEWS=[
 /* ---- Hero: pin + captions synced to the 3D scene ---- */
 (function(){
   window.heroProgress=0;
+  const gl=(()=>{ try{ const c=document.createElement('canvas'); return !!(c.getContext('webgl2')||c.getContext('webgl')); }catch(e){ return false; } })();
+  if(!gl){ document.documentElement.classList.add('no-webgl'); return; }   // no 3D: static hero, nothing pinned
   if(!CC.hasGsap||CC.reduce){ window.heroProgress=.9; return; }
   const bar=document.getElementById('heroBar');
   const len=()=>innerHeight*(innerWidth<720?3:3.8);

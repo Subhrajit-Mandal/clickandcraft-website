@@ -253,7 +253,12 @@ function sample(p){
   const f=range(p,K[i].p,K[i+1].p), u=(i+f)/(K.length-1);
   return {pos:posC.getPoint(u).toArray(),look:lookC.getPoint(u).toArray(),ry:ryC.getPoint(u).x,lid:OPEN*smoother(range(p,.06,.26))};
 }
+const portrait=()=>host.clientWidth/host.clientHeight<.8;
 function fit(s){
+  if(portrait()){
+    const lift=(1-range(curP,.04,.2))*1.25;          // early frames only: push the laptop lower on the screen
+    s={...s,look:[s.look[0],s.look[1]+lift,s.look[2]]};
+  }
   // pull the camera back on narrow screens so the laptop still fits
   const aspect=host.clientWidth/host.clientHeight, k=clamp(1.5/aspect,1,2.5);
   const lk=new THREE.Vector3(...s.look), ps=new THREE.Vector3(...s.pos);
@@ -266,6 +271,7 @@ let cur=reduce?.9:0, lastDrawn=-1, lastCaret=-1, frameN=0, visible=true, onScree
 document.addEventListener('visibilitychange',()=>visible=!document.hidden);
 new IntersectionObserver(es=>onScreen=es[0].isIntersecting).observe(host);
 const lookV=new THREE.Vector3();
+let curP=0;
 
 function frame(now){
   requestAnimationFrame(frame);
@@ -274,7 +280,7 @@ function frame(now){
   const target=reduce?.9:(window.heroProgress||0);
   cur+=(target-cur)*.075;
   if(Math.abs(target-cur)<.0004) cur=target;
-  const s=sample(cur), f=fit(s);
+  curP=cur; const s=sample(cur), f=fit(s);
   sm.x+=(mouse.x-sm.x)*.04; sm.y+=(mouse.y-sm.y)*.04;
   camera.position.copy(f.pos).add(new THREE.Vector3(sm.x*.5,-sm.y*.3,0));
   lookV.copy(f.look); camera.lookAt(lookV);

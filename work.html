@@ -6,6 +6,12 @@
 <title>Work — Click & Craft</title>
 <meta name="description" content="Concept websites by Click & Craft for gyms, apparel labels, beauty clinics, restaurants and SaaS products.">
 <meta name="theme-color" content="#120409">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Click &amp; Craft">
+<meta property="og:title" content="Work — Click & Craft">
+<meta property="og:description" content="Concept websites by Click & Craft for gyms, apparel labels, beauty clinics, restaurants and SaaS products.">
+<meta property="og:image" content="assets/logo.png">
+<meta name="twitter:card" content="summary">
 <script>try{if(sessionStorage.getItem('ccball'))document.documentElement.classList.add('ball-in')}catch(e){}</script>
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -141,11 +147,11 @@
   const mob=innerWidth<1025;
   document.querySelectorAll('.wproj').forEach(sec=>{
     const dev=sec.querySelector('.device'), page=sec.querySelector('.page'), view=sec.querySelector('.view'), info=sec.querySelector('.info');
-    const tl=gsap.timeline({scrollTrigger:{trigger:sec,start:'top top',end:()=>'+='+innerHeight*(mob?1.4:1.9),pin:true,scrub:.8,anticipatePin:1,invalidateOnRefresh:true}});
+    const tl=gsap.timeline({scrollTrigger:{trigger:sec,start:'top top',end:()=>'+='+innerHeight*(mob?1.1:1.7),pin:true,scrub:.8,anticipatePin:1,invalidateOnRefresh:true}});
     tl.fromTo(dev,{rotationX:48,y:'18vh',scale:.78,opacity:.2,transformPerspective:1400},{rotationX:0,y:0,scale:1,opacity:1,duration:.32,ease:'power2.out'})
       .fromTo(info.children,{opacity:0,y:40},{opacity:1,y:0,stagger:.03,duration:.16,ease:'power2.out'},.06)
-      .to(page,{y:()=>-(page.offsetHeight-view.offsetHeight),duration:.56,ease:'none'},.36)
-      .to(dev,{scale:.94,opacity:.6,duration:.12},.9).to(info,{opacity:0,duration:.1},.9);
+      .to(page,{y:()=>-(page.offsetHeight-view.offsetHeight),duration:.6,ease:'none'},.36)
+      .to({}, {duration:.04},.96);
   });
 })();
 </script>

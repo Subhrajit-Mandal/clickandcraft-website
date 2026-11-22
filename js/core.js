@@ -196,11 +196,20 @@ window.CC = (function(){
       .to(st,{tail:W+80,duration:.4,ease:'power3.in',onUpdate:draw},.02)
       .fromTo(ball,{opacity:1},{opacity:0,duration:.32,ease:'power1.out'},.06);
   }
+  function isInternalPage(a){
+    try{
+      const u=new URL(a.href,location.href);
+      if(u.origin!==location.origin) return false;
+      if(/^(mailto|tel):/.test(a.getAttribute('href'))) return false;
+      const strip=p=>p.replace(/\/index(\.html)?$/,'/').replace(/\.html$/,'');
+      return strip(u.pathname)!==strip(location.pathname) || !u.hash;
+    }catch(e){ return false; }
+  }
   $$('a[href]').forEach(a=>{
     const href=a.getAttribute('href');
     if(href.startsWith('#')&&href.length>1){
       a.addEventListener('click',e=>{const el=$(href); if(el){e.preventDefault(); scrollTo(el);}});
-    } else if(/^[a-z-]+\.html(#[\w-]+)?$/.test(href) && !a.target){
+    } else if(!a.target && isInternalPage(a)){
       a.addEventListener('click',e=>{
         if(a.dataset.go||e.metaKey||e.ctrlKey||reduce||!ball) return;
         e.preventDefault(); slidePill(a); leaveTo(a);
@@ -304,7 +313,7 @@ window.CC = (function(){
   }
   const waits3d=document.body.dataset.wait==='3d';
   if(!waits3d) (ballIn&&document.readyState!=='loading')?intro():addEventListener(ballIn?'DOMContentLoaded':'load',intro);
-  setTimeout(intro,waits3d?5000:2500);
+  setTimeout(intro,waits3d?3500:2500);
 
   return {reduce,fine,hasGsap,lenis,$,$$,scrollTo,arrow,
     ready:intro,                         /* the 3D scene calls this once its first frame is drawn */
