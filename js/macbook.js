@@ -16,7 +16,7 @@ try{
 }catch(e){
   document.documentElement.classList.add('no-webgl'); window.CC&&CC.ready(); throw e;
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio,small()?1.5:1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio,small()?2:1.75));
 renderer.setSize(host.clientWidth,host.clientHeight);
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.0;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -24,7 +24,7 @@ host.appendChild(renderer.domElement);
 window.CC&&CC.setProgress(60);
 
 const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(30,host.clientWidth/host.clientHeight,.05,100);
+const camera=new THREE.PerspectiveCamera(30,host.clientWidth/host.clientHeight,.5,45);
 const pmrem=new THREE.PMREMGenerator(renderer);
 scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;
 
@@ -67,11 +67,12 @@ function radialTexture(stops,size=512){
 }
 
 /* ---------- the screen: a living canvas ---------- */
-const SW=1600, SH=1016;
+const SW=small()?1280:1600, SH=Math.round(SW*1300/2048);
 const sc=document.createElement('canvas'); sc.width=SW; sc.height=SH;
 const sg=sc.getContext('2d');
 const S=SW/2048; sg.scale(S,S);           // draw in 2048-space, store at 1600
 const screenTex=new THREE.CanvasTexture(sc); screenTex.colorSpace=THREE.SRGBColorSpace; screenTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+screenTex.minFilter=THREE.LinearMipmapLinearFilter; screenTex.generateMipmaps=true;
 
 const FONT='"Manrope",system-ui,sans-serif', DISP='"Bricolage Grotesque","Manrope",system-ui,sans-serif';
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
@@ -212,11 +213,11 @@ pool.rotation.x=-Math.PI/2; pool.position.y=-H/2-.004; laptop.add(pool);
 // lid on a hinge pivot
 const lid=new THREE.Group(); lid.position.set(0,HINGE_Y,-D/2); laptop.add(lid);
 const lidShell=new THREE.Mesh(new RoundedBoxGeometry(W,LT,D-.02,6,.04),alu); lidShell.position.set(0,LT/2,(D-.02)/2); lid.add(lidShell);
-const bezel=new THREE.Mesh(new THREE.PlaneGeometry(W-.06,D-.08),black); bezel.rotation.x=Math.PI/2; bezel.position.set(0,-.0012,(D-.02)/2); lid.add(bezel);
+const bezel=new THREE.Mesh(new THREE.PlaneGeometry(W-.06,D-.08),black); bezel.rotation.x=Math.PI/2; bezel.position.set(0,-.002,(D-.02)/2); lid.add(bezel);
 const SCR_W=W-.2, SCR_H=SCR_W*SH/SW;
-const display=new THREE.Mesh(new THREE.PlaneGeometry(SCR_W,SCR_H),new THREE.MeshBasicMaterial({map:screenTex,toneMapped:false}));
-display.rotation.x=Math.PI/2; display.position.set(0,-.0024,(D-.02)/2+.02); lid.add(display);
-const cam=new THREE.Mesh(new THREE.CircleGeometry(.012,16),new THREE.MeshBasicMaterial({color:0x111111})); cam.rotation.x=Math.PI/2; cam.position.set(0,-.0026,D-.06); lid.add(cam);
+const display=new THREE.Mesh(new THREE.PlaneGeometry(SCR_W,SCR_H),new THREE.MeshBasicMaterial({map:screenTex,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
+display.rotation.x=Math.PI/2; display.position.set(0,-.006,(D-.02)/2+.02); display.renderOrder=2; lid.add(display);
+const cam=new THREE.Mesh(new THREE.CircleGeometry(.012,16),new THREE.MeshBasicMaterial({color:0x111111})); cam.rotation.x=Math.PI/2; cam.position.set(0,-.006,D-.06); lid.add(cam);
 // logo on the lid (brand mark, glowing)
 if(logoImg){
   const lt=new THREE.Texture(logoImg); lt.colorSpace=THREE.SRGBColorSpace; lt.needsUpdate=true;
@@ -260,8 +261,13 @@ function fit(s){
     s={...s,look:[s.look[0],s.look[1]+lift,s.look[2]]};
   }
   // pull the camera back on narrow screens so the laptop still fits
-  const aspect=host.clientWidth/host.clientHeight, k=clamp(1.5/aspect,1,2.5);
+  const aspect=host.clientWidth/host.clientHeight; let k=clamp(1.5/aspect,1,2.5);
   const lk=new THREE.Vector3(...s.look), ps=new THREE.Vector3(...s.pos);
+  if(portrait()){
+    const need=(SCR_W/2)/(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*aspect*.94), tight=Math.max(1,need/ps.distanceTo(lk));
+    const w=range(curP,.27,.36)*(1-range(curP,.86,.95));
+    k=lerp(k,Math.min(k,tight),w);
+  }
   return {pos:lk.clone().add(ps.sub(lk).multiplyScalar(k)),look:lk};
 }
 
@@ -302,7 +308,10 @@ function frame(now){
   renderer.render(scene,camera);
 }
 
+let lastW=host.clientWidth, lastH=host.clientHeight;
 addEventListener('resize',()=>{
+  if(host.clientWidth===lastW&&host.clientHeight===lastH) return;
+  lastW=host.clientWidth; lastH=host.clientHeight;
   renderer.setSize(host.clientWidth,host.clientHeight);
   camera.aspect=host.clientWidth/host.clientHeight; camera.updateProjectionMatrix();
 });

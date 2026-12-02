@@ -540,13 +540,13 @@ body.has-cursor .cursor{display:grid}
 .ph-status .ic s{display:flex;gap:1.5px;align-items:flex-end}
 .ph-status .ic s b{width:3px;background:#fff;border-radius:1px}
 .ph-dial,.ph-calling,.ph-chat{position:absolute;inset:0;padding:70px 22px 34px;display:flex;flex-direction:column}
-.ph-dial .num{text-align:center;font-family:var(--display);font-weight:500;font-size:clamp(20px,6.4vw,30px);letter-spacing:-.01em;min-height:1.4em;margin:26px 0 6px;white-space:nowrap}
+.ph-dial .num{text-align:center;font-family:var(--display);font-weight:500;font-size:30px;letter-spacing:-.01em;min-height:1.4em;margin:26px 0 6px;white-space:nowrap}
 .ph-dial .num .caret{display:inline-block;width:2px;height:.9em;background:var(--rose);vertical-align:-2px;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
 .ph-dial .who{text-align:center;font-size:12px;color:var(--rose);font-weight:700;min-height:1.2em;opacity:0}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 14px;margin-top:auto;padding:0 6px}
 .key{aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;align-content:center;transition:background .15s}
-.key b{font-family:var(--display);font-weight:500;font-size:clamp(18px,5.4vw,26px);line-height:1}
+.key b{font-family:var(--display);font-weight:500;font-size:26px;line-height:1}
 .key small{font-size:8px;letter-spacing:.18em;font-weight:700;opacity:.6;margin-top:2px}
 .key.hit{background:rgba(255,255,255,.45)}
 .callbtn{width:30%;aspect-ratio:1;border-radius:50%;background:#34C759;display:grid;place-items:center;margin:16px auto 0;box-shadow:0 10px 30px -8px rgba(52,199,89,.7)}
@@ -712,7 +712,7 @@ body.has-cursor .cursor{display:grid}
   .call-copy h1{font-size:clamp(48px,14vw,80px);margin-bottom:12px}
   .call-copy .lead{display:none}
   .call-copy .status{margin-bottom:14px}
-  .phone{width:min(210px,52vw,calc((100svh - 300px)*.476))}
+  .phone{width:min(240px,64vw,calc((100svh - 360px)*.476))}
   .cta .panel{border-radius:30px}
 }
 @media (max-height:820px) and (min-width:721px){
@@ -731,3 +731,18 @@ body.static .rv,body.static .split .w>span{opacity:1;transform:none}
 body.static .menu a[aria-current]{background:var(--wine);color:#fff}
 body.static .h-b,body.static .h-c{display:none}
 body.static .h-d,body.static .h-chip{opacity:1}
+
+/* floating WhatsApp: stays bottom-left on every page (bottom-right is taken by the Netlify badge) */
+.wa-fab{position:fixed;left:22px;bottom:22px;z-index:90;display:flex;align-items:center;gap:0;height:58px;padding:5px;border-radius:999px;background:var(--wine);color:var(--cream);box-shadow:0 18px 40px -14px rgba(90,15,38,.75),0 0 0 1px rgba(244,238,232,.14) inset;transition:gap .5s var(--ease),padding .5s var(--ease),transform .4s var(--ease),background .3s}
+.wa-fab .wa-ic{position:relative;flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--cream);color:var(--wine)}
+.wa-fab .wa-ic svg{width:26px;height:26px}
+.wa-fab .wa-ic::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--rose);opacity:0;animation:waPing 3.2s var(--ease) infinite}
+@keyframes waPing{0%{transform:scale(.85);opacity:.9}60%,100%{transform:scale(1.45);opacity:0}}
+.wa-fab .wa-tx{display:flex;flex-direction:column;max-width:0;overflow:hidden;white-space:nowrap;font-weight:700;font-size:14px;line-height:1.15;font-variant-numeric:tabular-nums;transition:max-width .5s var(--ease)}
+.wa-fab .wa-tx small{font-size:11px;font-weight:600;opacity:.7}
+.wa-fab:hover,.wa-fab:focus-visible{gap:12px;padding-right:20px;background:var(--wine-deep);transform:translateY(-2px)}
+.wa-fab:hover .wa-tx,.wa-fab:focus-visible .wa-tx{max-width:200px}
+.wa-fab:focus-visible{outline:2px solid var(--rose);outline-offset:3px}
+.sheet.open~.wa-fab,body:has(.book.open) .wa-fab{opacity:0;pointer-events:none}
+@media (max-width:720px){.wa-fab{left:16px;bottom:16px;height:54px}.wa-fab .wa-ic{width:44px;height:44px}.wa-fab .wa-ic svg{width:24px;height:24px}}
+@media (prefers-reduced-motion:reduce){.wa-fab .wa-ic::after{animation:none}}

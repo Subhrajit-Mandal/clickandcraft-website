@@ -10,6 +10,13 @@
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const NUMBER='+91 90071 90194';
 
+  // the phone is drawn at 300px wide; on smaller screens scale everything inside it together
+  // (padding, notch, text) so nothing collides with the notch or spills off the screen
+  const body=$('.ph-body');
+  const fitPhone=()=>{ if(body) body.style.zoom=Math.min(1,phone.offsetWidth/300).toFixed(3); };
+  fitPhone(); window.ResizeObserver?new ResizeObserver(fitPhone).observe(phone):addEventListener('resize',fitPhone);
+  const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+
   // live clock in the status bar
   const clock=$('.ph-status .tm'); const tick=()=>{const d=new Date(); clock.textContent=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');}; tick(); setInterval(tick,20000);
 
@@ -20,7 +27,7 @@
   gsap.set(phone,{rotationY:-28,rotationX:14,rotationZ:4,y:80,opacity:0});
 
   let timer=null;
-  function startTimer(){ let s=0; timer=setInterval(()=>{s++; st.textContent='00:'+String(s).padStart(2,'0');},1000); }
+  function startTimer(){ let s=0; timer=setInterval(()=>{s++; st.textContent=mmss(s);},1000); }
 
   const tl=gsap.timeline({paused:true});
   tl.to(phone,{y:0,opacity:1,rotationY:-16,rotationX:8,rotationZ:2,duration:1.4,ease:'expo.out'});
@@ -44,9 +51,11 @@
   /* scroll: the call turns into a chat and the phone steps aside for the form */
   const bubbles=$$('.ph-chat .bub'), typing=$('.ph-chat .typing');
   const mob=innerWidth<1025;
+  // the scroll animation only moves the wrapper and the chat layer, never the phone or call screens the intro
+  // animates, so the dial-in always plays in full and scrolling back up shows the call exactly as it was
+  const wrap=$('.phone-wrap');
   const st2=gsap.timeline({scrollTrigger:{trigger:sec,start:'top top',end:()=>'+='+innerHeight*(mob?.9:1.3),pin:true,scrub:.8,anticipatePin:1}});
-  st2.to(phone,{rotationY:12,rotationX:-4,scale:mob?.92:1.06,duration:1,ease:'none'})
-    .to(calling,{opacity:0,duration:.3},.25)
+  st2.to(wrap,{rotationY:20,rotationX:-8,scale:mob?.92:1.06,transformPerspective:1400,duration:1,ease:'none'})
     .to(chat,{opacity:1,duration:.3},.3)
     .to(typing,{opacity:1,duration:.1},.35).to(typing,{opacity:0,duration:.1},.5)
     .to(bubbles[0],{opacity:1,y:0,duration:.15},.5)
