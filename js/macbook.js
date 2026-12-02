@@ -284,7 +284,7 @@ function frame(now){
   if(!visible||!onScreen) return;
   const t=now/1000;
   const target=reduce?.9:(window.heroProgress||0);
-  cur+=(target-cur)*.075;
+  cur+=(target-cur)*(small()?.16:.075);
   if(Math.abs(target-cur)<.0004) cur=target;
   curP=cur; const s=sample(cur), f=fit(s);
   sm.x+=(mouse.x-sm.x)*.04; sm.y+=(mouse.y-sm.y)*.04;

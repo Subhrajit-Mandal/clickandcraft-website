@@ -9,11 +9,20 @@
   const CENTER=['.com','.in','.co.in','.store','.studio','.shop'];
   let W=innerWidth, H=innerHeight, mobile=W<720;
   let pills=[];
+  // phone layout: four pills in the free band above the text, four in the band below it.
+  // [x as a share of width, band (0 above / 1 below), position inside the band 0..1]
+  const SLOTS=[[-.27,0,.2],[.21,0,0],[-.07,0,.95],[.29,0,.8],[-.29,1,.15],[.17,1,0],[-.05,1,.9],[.29,1,1]];
+  const box=sec.querySelector('.dcenter>div'), navH=76, footRoom=84;
+  let bands=null, fc=0;
+  function measure(){
+    const s=sec.getBoundingClientRect(), b=box.getBoundingClientRect(), h=s.height;
+    bands=[[navH-h/2, b.top-s.top-14-h/2],[b.bottom-s.top+14-h/2, h-footRoom-h/2]];
+  }
 
   function build(){
     world.innerHTML=''; pills=[];
     mobile=innerWidth<720;
-    const N=mobile?10:16;
+    const N=mobile?SLOTS.length:16;
     for(let i=0;i<N;i++){
       const el=document.createElement('span');
       el.className='dpill';
@@ -22,8 +31,7 @@
       world.appendChild(el);
       // desktop: an even ring; phone: two arcs, above and below the text
       let a=i/N*Math.PI*2;
-      if(mobile){ const half=i%2, k=Math.floor(i/2), n=Math.ceil(N/2); a=(half?Math.PI/2:-Math.PI/2)+((k/(n-1))-.5)*1.5; }
-      pills.push({el,a,r:.92+((i*37)%10)/60,ph:i*1.7});
+      pills.push({el,a,r:.92+((i*37)%10)/60,ph:i*1.7,slot:mobile?SLOTS[i]:null});
     }
   }
   build();
@@ -44,6 +52,23 @@
     smx+=(mx-smx)*.05; smy+=(my-smy)*.05;
     const spin=mobile?0:(reduce?0:t*.06)+prog*1.4;
     const Rx=mobile?W*.36:Math.min(W*.42,720), Ry=mobile?H*.36:H*.38;
+    if(mobile){
+      world.style.transform='none';
+      if(!bands||fc++%30===0) measure();
+      for(const p of pills){
+        const [x,band,v]=p.slot, [top,bot]=bands[band], ph=p.el.offsetHeight||36, room=bot-top-ph;
+        // a short band only fits one row: the pills meant for the second row step out
+        const two=room>=(ph+6)/.72;                       // rows are at least .72 of the band apart
+        const show=two||(room>=0&&v<.5);
+        const fx=reduce?0:Math.sin(t*.6+p.ph)*4, fy=reduce?0:Math.cos(t*.7+p.ph)*Math.min(5,Math.max(0,room/6));
+        const y=top+ph/2+(two?v*room:Math.max(0,room)/2);
+        p.el.style.transform=`translate(-50%,-50%) translate3d(${x*W+fx}px,${y+fy}px,0)`;
+        p.el.style.visibility=show?'visible':'hidden';
+        p.el.style.opacity=p.el.dataset.t===current?'1':'.72';
+        p.el.classList.toggle('hot',p.el.dataset.t===current);
+      }
+      return;
+    }
     world.style.transform=`rotateX(${12+smy*-6}deg) rotateY(${smx*8}deg)`;
     for(const p of pills){
       const a=p.a+spin;

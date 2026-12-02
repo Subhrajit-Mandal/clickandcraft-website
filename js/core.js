@@ -39,7 +39,7 @@ window.CC = (function(){
 
   /* ---------- booking modal (injected once) ---------- */
   const book=document.createElement('div');
-  book.className='book'; book.id='book'; book.setAttribute('role','dialog'); book.setAttribute('aria-modal','true'); book.setAttribute('aria-labelledby','bookTitle');
+  book.className='book'; book.id='book'; book.setAttribute('data-lenis-prevent',''); book.setAttribute('role','dialog'); book.setAttribute('aria-modal','true'); book.setAttribute('aria-labelledby','bookTitle');
   const days=[]; const d=new Date();
   while(days.length<10){ d.setDate(d.getDate()+1); if(d.getDay()!==0) days.push(new Date(d)); }
   const dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];

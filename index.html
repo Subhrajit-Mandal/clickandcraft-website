@@ -33,7 +33,7 @@
     </div>
   </div>
 </header>
-<nav class="sheet" id="sheet" aria-label="Mobile"><a href="index.html">Home<span>01</span></a><a href="services.html">Services<span>02</span></a><a href="work.html">Our portfolio<span>03</span></a><a href="about.html">About<span>04</span></a><a href="contact.html">Contact<span>05</span></a><button class="btn big light" data-book><i class="dot"></i>Book a free consultation</button></nav>
+<nav class="sheet" id="sheet" aria-label="Mobile" data-lenis-prevent><a href="index.html">Home<span>01</span></a><a href="services.html">Services<span>02</span></a><a href="work.html">Our portfolio<span>03</span></a><a href="about.html">About<span>04</span></a><a href="contact.html">Contact<span>05</span></a><button class="btn big light" data-book><i class="dot"></i>Book a free consultation</button></nav>
 <main id="top">
 
 <section class="hero" id="hero" data-nav="dark">
@@ -166,7 +166,7 @@ const REVIEWS=[
   if(!gl){ document.documentElement.classList.add('no-webgl'); return; }   // no 3D: static hero, nothing pinned
   if(!CC.hasGsap||CC.reduce){ window.heroProgress=.9; return; }
   const bar=document.getElementById('heroBar');
-  const len=()=>innerHeight*(innerWidth<720?3:3.8);
+  const len=()=>innerHeight*(innerWidth<720?2.1:3.8);
   const tl=gsap.timeline({defaults:{ease:'none'},scrollTrigger:{trigger:'#hero',start:'top top',end:()=>'+='+len(),pin:true,scrub:true,anticipatePin:1,invalidateOnRefresh:true,
     onUpdate:s=>{window.heroProgress=s.progress; bar.style.width=(s.progress*100)+'%';}}});
   tl.to('.h-a',{opacity:0,y:-50,duration:.06},.02)
