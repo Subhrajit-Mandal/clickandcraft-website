@@ -130,6 +130,7 @@ export function visitorSorry({ b, reason, alternatives }) {
   const why = {
     released: `another request for ${esc(fmtDay(b.slot_date))}, ${esc(slotLabel(b.slot))} was confirmed just before yours. That’s the only reason.`,
     declined: `we couldn’t make ${esc(fmtDay(b.slot_date))}, ${esc(slotLabel(b.slot))} work on our side.`,
+    unavailable: `we’re not available on ${esc(fmtDay(b.slot_date))}, ${esc(slotLabel(b.slot))} after all.`,
     expired: `that slot started before we could get back to you, and that’s on us.`,
   }[reason];
   const alts = alternatives.length

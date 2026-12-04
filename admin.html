@@ -56,6 +56,7 @@
   .tools .line{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
   .tools .line label{font-size:13px;color:var(--mute)}
   a.btn{text-decoration:none}
+  .fl{display:grid;gap:4px;font-size:13px;color:var(--mute)}
   .btn.sm{padding:6px 14px;font-size:13px}
   .btn.ghost.danger{color:var(--bad);border-color:var(--bad)}
   .flash{font-size:13px;color:var(--ok)}.flash.err{color:var(--bad)}
@@ -80,7 +81,7 @@
 <div id="app" hidden>
   <header>
     <span class="brand">Click &amp; Craft</span>
-    <nav id="tabs"><a href="#today" data-t="today">Today</a><a href="#bookings" data-t="bookings">Bookings</a><a href="#leads" data-t="leads">Leads</a></nav>
+    <nav id="tabs"><a href="#today" data-t="today">Today</a><a href="#bookings" data-t="bookings">Bookings</a><a href="#leads" data-t="leads">Leads</a><a href="#availability" data-t="availability">Availability</a></nav>
     <span class="who"><span id="who"></span><button class="btn ghost" id="logout" style="padding:6px 14px">Sign out</button></span>
   </header>
   <main id="view"></main>
@@ -210,6 +211,46 @@ function leadRow(l) {
     ]) + tools('lead', l) + '</details>';
 }
 
+/* ---------- availability ---------- */
+const confirmClick = (btn) => {
+  if (!btn.dataset.armed) {
+    btn.dataset.armed = '1'; btn.dataset.label = btn.textContent; btn.textContent = 'Click again to confirm';
+    setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; } }, 4000);
+    return false;
+  }
+  btn.textContent = btn.dataset.label; delete btn.dataset.armed; delete btn.dataset.label; return true;
+};
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-av]');
+  if (!btn || !$('#view').contains(btn)) return;
+  if (btn.dataset.av === 'block' && !$('#bd').value) { toast('Pick a date first.', true); return; }
+  if (!confirmClick(btn)) return;
+  btn.disabled = true;
+  try {
+    if (btn.dataset.av === 'block') {
+      const j = await post('block', { date: $('#bd').value, slot: $('#bs').value || null, reason: $('#br').value });
+      const warn = j.approvedCalls?.length ? ' ⚠ ' + j.approvedCalls.map((a) => `${a.name} has an approved call (${when(a.when)}) in this block. It was not cancelled, so please contact them.`).join(' ') : '';
+      toast(j.message + warn, !!warn); route();
+    } else if (btn.dataset.av === 'unblock') { await post('unblock', { id: btn.dataset.id }); toast('Unblocked.'); route(); }
+  } catch (err) { if (err.message !== 'Not signed in') toast(err.message, true); }
+  finally { btn.disabled = false; }
+});
+const blockRow = (k) => `<div class="row" style="display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:13px 16px">
+  <span class="n">${esc(day(k.slot_date))}</span><span class="m">${k.slot ? esc(SLOT[k.slot]) : 'Whole day'}</span>${k.reason ? `<span class="m">${esc(k.reason)}</span>` : ''}
+  <span class="sp"></span><button class="btn ghost sm" data-av="unblock" data-id="${esc(k.id)}">Unblock</button></div>`;
+async function viewAvailability() {
+  const { rows } = await api('blocks');
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+  $('#view').innerHTML = `<div class="card"><h2 style="margin:0 0 12px">Block a day or slot</h2>
+    <div class="bar" style="align-items:flex-end;margin-bottom:8px">
+      <label class="fl">Date<input type="date" id="bd" min="${today}"></label>
+      <label class="fl">Applies to<select id="bs"><option value="">Whole day</option>${[1, 2, 3].map((i) => `<option value="${i}">${esc(SLOT[i])}</option>`).join('')}</select></label>
+      <label class="fl" style="flex:1;min-width:180px">Reason (optional, only you see it)<input id="br" maxlength="200" placeholder="e.g. Diwali holiday"></label>
+      <button class="btn" data-av="block">Block</button></div>
+    <p style="margin:0;font-size:12.5px;color:var(--mute)">Visitors see it as unavailable. Requests already waiting for it are released with an apology and other times. Approved calls are not cancelled, and you will be warned about them.</p></div>
+    <h2>Currently blocked</h2>${rows.length ? rows.map(blockRow).join('') : '<p class="empty">Nothing blocked. Every slot follows the normal schedule.</p>'}`;
+}
+
 /* ---------- views ---------- */
 async function viewToday() {
   const s = await api('summary');
@@ -250,6 +291,7 @@ function listView({ path, statuses, render, placeholder }) {
 const views = {
   today: viewToday,
   bookings: () => listView({ path: 'bookings', statuses: ['pending', 'approved', 'declined', 'released', 'expired'], render: bookingRow, placeholder: 'Search name, email or brand' }),
+  availability: viewAvailability,
   leads: () => listView({ path: 'leads', statuses: ['new', 'contacted', 'won', 'lost'], render: leadRow, placeholder: 'Search name, email or brand' }),
 };
 async function route() {
