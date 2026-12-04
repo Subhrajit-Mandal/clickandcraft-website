@@ -152,3 +152,11 @@ export function page(title, inner) {
     `<div style="background:${C.paper};border:1px solid ${C.line};border-radius:18px;padding:26px">${inner}</div></div></body></html>`;
 }
 export const pageParts = { h, p, rows, small, requestCard, btn, C, SANS };
+
+export function adminSignin({ link }) {
+  const inner = h('Your sign-in link') +
+    p('Use the button to open the Click &amp; Craft admin page. The link works once and expires in 15 minutes.') +
+    `<div style="margin:16px 0">${btn(link, 'Sign in to admin')}</div>` +
+    small('Didn’t ask for this? Ignore this email. Nobody can sign in without the link.');
+  return out('Your Click & Craft admin sign-in link', layout(inner, 'Sign in to the admin page'));
+}
