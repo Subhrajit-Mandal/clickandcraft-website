@@ -47,6 +47,20 @@
   .detail dt{color:var(--mute)}.detail dd{margin:0;word-break:break-word}.detail a{color:var(--accent)}
   .empty{color:var(--mute);padding:18px 4px}
   .more{text-align:center;margin-top:16px}
+  /* stage 2: actions */
+  .act{margin:12px 16px 0;padding:14px;border:1.5px dashed var(--line);border-radius:12px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+  .act label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+  .act .hint,.tools .hint{flex-basis:100%;font-size:12.5px;color:var(--mute);margin:0}
+  .tools{padding:12px 16px 16px;display:grid;gap:10px}
+  .tools textarea{width:100%;min-height:64px;padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;resize:vertical;background:#fff;color:var(--ink)}
+  .tools .line{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+  .tools .line label{font-size:13px;color:var(--mute)}
+  a.btn{text-decoration:none}
+  .btn.sm{padding:6px 14px;font-size:13px}
+  .btn.ghost.danger{color:var(--bad);border-color:var(--bad)}
+  .flash{font-size:13px;color:var(--ok)}.flash.err{color:var(--bad)}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:92vw;background:var(--ink);color:var(--cream);padding:12px 18px;border-radius:14px;font-size:14px;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+  #toast.err{background:var(--bad)}
   @media(max-width:560px){.detail{grid-template-columns:1fr}.detail dt{margin-top:6px}header nav{order:3;flex-basis:100%}}
 </style>
 </head>
@@ -72,6 +86,7 @@
   <main id="view"></main>
 </div>
 
+<div id="toast" hidden role="status"></div>
 <script>
 const $ = (s, e = document) => e.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -107,12 +122,63 @@ $('#logout').addEventListener('click', async () => {
   location.hash = ''; showLogin();
 });
 
+/* ---------- actions ---------- */
+const LEAD = ['new', 'contacted', 'won', 'lost'];
+const post = (path, body) => api(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'cc-admin' }, body: JSON.stringify(body) });
+let toastT;
+function toast(m, err) { const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, err ? 7000 : 4500); }
+const flash = (row, m, err) => { const f = $('.flash', row); if (f) { f.textContent = m; f.className = 'flash' + (err ? ' err' : ''); } };
+
+// Approve / decline / delete need a second click, so nothing destructive happens by accident.
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-do]');
+  if (!btn || !$('#view').contains(btn)) return;
+  const row = btn.closest('.row'), act = btn.dataset.do, id = row.dataset.id, kind = row.dataset.kind;
+  if (['approve', 'decline', 'delete'].includes(act) && !btn.dataset.armed) {
+    btn.dataset.armed = '1'; btn.dataset.label = btn.textContent; btn.textContent = 'Click again to confirm';
+    setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; } }, 4000);
+    return;
+  }
+  if (btn.dataset.label) { btn.textContent = btn.dataset.label; delete btn.dataset.label; }
+  delete btn.dataset.armed; btn.disabled = true;
+  try {
+    if (act === 'approve' || act === 'decline') {
+      const j = await post('decide', { id, action: act, mode: $('.mode', row)?.value, time: $('.time', row)?.value });
+      toast(j.message + (j.notes?.length ? ' ' + j.notes.join(' ') : ''), !!j.notes?.some((n) => /failed|No Meet/.test(n)));
+      route();
+    } else if (act === 'delete') { await post('delete', { kind, id }); toast('Deleted permanently.'); route(); }
+    else if (act === 'note') { await post('update', { kind, id, note: $('.note', row).value }); flash(row, 'Saved ✓'); }
+  } catch (err) { if (err.message !== 'Not signed in') { flash(row, err.message, true); toast(err.message, true); } }
+  finally { btn.disabled = false; }
+});
+document.addEventListener('change', async (e) => {
+  const sel = e.target.closest('.lstatus'); if (!sel) return;
+  const row = sel.closest('.row');
+  try {
+    const j = await post('update', { kind: 'lead', id: row.dataset.id, status: sel.value });
+    const b = $('summary .badge', row); b.className = 'badge b-' + j.row.status; b.textContent = j.row.status; flash(row, 'Saved ✓');
+  } catch (err) { toast(err.message, true); }
+});
+
 /* ---------- rows ---------- */
 const dl = (pairs) => '<dl class="detail">' + pairs.filter(Boolean).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('') + '</dl>';
 
+const decidePanel = (b) => `<div class="act">
+  <label>Call via<select class="mode">${b.modes.map((m) => `<option value="${esc(m)}">${esc(MODE[m])}</option>`).join('')}</select></label>
+  <label>Start time (IST)<select class="time">${(b.options || []).map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select></label>
+  <button class="btn" data-do="approve">Approve</button><button class="btn ghost" data-do="decline">Decline</button>
+  <p class="hint">Approving releases other requests for this slot, and they get an apology with other times. The visitor is emailed either way.</p></div>`;
+
+const tools = (kind, o) => `<div class="tools">
+  <textarea class="note" maxlength="2000" placeholder="Private note (only you see this)">${esc(o.admin_note || '')}</textarea>
+  <div class="line"><button class="btn ghost sm" data-do="note">Save note</button>
+    ${kind === 'lead' ? `<label>Status <select class="lstatus">${LEAD.map((x) => `<option${x === o.status ? ' selected' : ''}>${x}</option>`).join('')}</select></label>` : ''}
+    <span class="flash"></span><span style="flex:1"></span><button class="btn ghost danger sm" data-do="delete">Delete</button></div>
+  <p class="hint">Delete permanently removes this ${kind} and its details. It can’t be undone.${kind === 'booking' && o.status === 'approved' ? ' This call is approved: deleting frees the slot but does not cancel the calendar event.' : ''}</p></div>`;
+
 function bookingRow(b) {
   const modes = b.modes.map((m) => MODE[m]).join(' · ');
-  return `<details class="row"><summary>
+  return `<details class="row" data-kind="booking" data-id="${esc(b.id)}"><summary>
     <span class="n">${esc(b.visitor_name)}</span>
     <span class="m">${esc(day(b.slot_date))} · ${esc(SLOT[b.slot])}</span>
     <span class="sp"></span>${b.call_start ? `<span class="m">${esc(when(b.call_start))}</span>` : ''}${badge(b.status)}</summary>` +
@@ -127,11 +193,10 @@ function bookingRow(b) {
       b.message && ['Message', esc(b.message).replace(/\n/g, '<br>')],
       ['Requested', esc(when(b.created_at))],
       b.decided_at && ['Decided', esc(when(b.decided_at))],
-      b.admin_note && ['Note', esc(b.admin_note)],
-    ]) + '</details>';
+    ]) + (b.status === 'pending' ? decidePanel(b) : '') + tools('booking', b) + '</details>';
 }
 function leadRow(l) {
-  return `<details class="row"><summary>
+  return `<details class="row" data-kind="lead" data-id="${esc(l.id)}"><summary>
     <span class="n">${esc(l.name)}</span><span class="m">${esc(l.brand || l.email)}</span>
     <span class="sp"></span><span class="m">${esc(when(l.created_at))}</span>${badge(l.status)}</summary>` +
     dl([
@@ -142,8 +207,7 @@ function leadRow(l) {
       l.budget && ['Budget', esc(l.budget)],
       l.launch && ['Launch', esc(l.launch)],
       l.message && ['Message', esc(l.message).replace(/\n/g, '<br>')],
-      l.admin_note && ['Note', esc(l.admin_note)],
-    ]) + '</details>';
+    ]) + tools('lead', l) + '</details>';
 }
 
 /* ---------- views ---------- */
@@ -162,12 +226,14 @@ async function viewToday() {
 function listView({ path, statuses, render, placeholder }) {
   const v = $('#view');
   v.innerHTML = `<div class="bar"><input type="search" id="q" placeholder="${esc(placeholder)}">
-    <select id="st"><option value="">All statuses</option>${statuses.map((s) => `<option>${s}</option>`).join('')}</select></div>
+    <select id="st"><option value="">All statuses</option>${statuses.map((s) => `<option>${s}</option>`).join('')}</select>
+    <a class="btn ghost sm" id="exp" download style="align-self:center">Export CSV</a></div>
     <div id="list"></div><div class="more" id="more"></div>`;
   let offset = 0, timer;
   const load = async (append) => {
     if (!append) offset = 0;
     const p = new URLSearchParams({ limit: 25, offset, q: $('#q').value, status: $('#st').value });
+    $('#exp').href = '/api/admin/export?' + new URLSearchParams({ kind: path, q: $('#q').value, status: $('#st').value });
     const j = await api(path + '?' + p);
     $('#list').insertAdjacentHTML(append ? 'beforeend' : 'afterbegin', j.rows.map(render).join(''));
     if (!append && !j.rows.length) $('#list').innerHTML = '<p class="empty">Nothing here yet.</p>';
