@@ -746,3 +746,9 @@ body.static .h-d,body.static .h-chip{opacity:1}
 .sheet.open~.wa-fab,body:has(.book.open) .wa-fab{opacity:0;pointer-events:none}
 @media (max-width:720px){.wa-fab{left:16px;bottom:16px;height:54px}.wa-fab .wa-ic{width:44px;height:44px}.wa-fab .wa-ic svg{width:24px;height:24px}}
 @media (prefers-reduced-motion:reduce){.wa-fab .wa-ic::after{animation:none}}
+
+/* booking + contact: availability states, error line, honeypot */
+.days input:disabled+label,.pills input:disabled+label{opacity:.38;cursor:not-allowed;text-decoration:line-through}
+.err{background:#fbe9ec;color:#8a1f3a;border-radius:12px;padding:10px 14px;font-size:13.5px;margin-top:14px}
+.note a{text-decoration:underline}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none}

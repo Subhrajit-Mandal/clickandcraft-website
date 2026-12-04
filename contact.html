@@ -79,12 +79,14 @@
     <div class="field"><label>What do you need?</label><div class="pills"><input type="checkbox" id="n0" name="need" value="New website"><label for="n0">New website</label><input type="checkbox" id="n1" name="need" value="Redesign"><label for="n1">Redesign</label><input type="checkbox" id="n2" name="need" value="Online store"><label for="n2">Online store</label><input type="checkbox" id="n3" name="need" value="Rank higher on Google"><label for="n3">Rank higher on Google</label><input type="checkbox" id="n4" name="need" value="Domain & hosting"><label for="n4">Domain & hosting</label><input type="checkbox" id="n5" name="need" value="Care plan"><label for="n5">Care plan</label><input type="checkbox" id="n6" name="need" value="Not sure yet"><label for="n6">Not sure yet</label></div></div>
     <div class="frow"><div class="field"><label for="budget">Budget range</label><select id="budget" name="budget"><option>Under ₹50,000</option><option>₹50,000 – ₹1.5 lakh</option><option>₹1.5 – ₹4 lakh</option><option>Above ₹4 lakh</option><option>Let’s discuss</option></select></div><div class="field"><label for="when">Launch by</label><select id="when" name="when"><option>As soon as possible</option><option>Within 1–2 months</option><option>Within 3–6 months</option><option>Just exploring</option></select></div></div>
     <div class="field"><label for="msg">Tell us about the project</label><textarea id="msg" name="msg" placeholder="What should the site do? Who is it for? Anything you love or hate about your current site?"></textarea></div>
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p class="err" id="formErr" role="alert" hidden></p>
     <button class="btn big magnetic" type="submit" data-cursor="Send">Send the brief <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12L12 4M6 4h6v6"/></svg></button>
-    <div class="done" id="done" aria-live="polite"><div><div class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg></div><h3>Your email is ready.</h3><p>Your mail app opened with the brief filled in — hit send and we’ll reply within one working day. If it didn’t open, email clickandcraft@gmail.com or WhatsApp +91 90071 90194.</p></div></div>
+    <div class="done" id="done" aria-live="polite"><div><div class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg></div><h3>Brief received.</h3><p>Thank you, it is with the studio now and we will reply within one working day. Want to talk sooner? WhatsApp +91 90071 90194.</p></div></div>
   </form>
 </div></section>
 <section class="hours"><div class="wrap">
-  <div class="rv"><b>Mon – Sat</b><span>10:00 to 19:00 IST. We read WhatsApp outside these hours too.</span></div>
+  <div class="rv"><b>Mon – Sat</b><span>10:00 AM to 10:00 PM IST. We read WhatsApp outside these hours too.</span></div>
   <div class="rv d1"><b>Kolkata</b><span>Meet in person across the city, or on Google Meet anywhere.</span></div>
   <div class="rv d2"><b>24 hours</b><span>The longest you’ll wait for a first reply on a working day.</span></div>
 </div></section>
@@ -115,15 +117,22 @@
 <script src="js/contact.js"></script>
 <script>
 (function(){
-  const f=document.getElementById('form');
-  f.addEventListener('submit',e=>{
-    e.preventDefault(); let ok=true;
+  const f=document.getElementById('form'), err=document.getElementById('formErr'), btn=f.querySelector('button[type=submit]');
+  f.addEventListener('submit',async e=>{
+    e.preventDefault(); err.hidden=true; let ok=true;
     f.querySelectorAll('[required]').forEach(i=>{const bad=!i.value.trim()||(i.type==='email'&&!/^\S+@\S+\.\S+$/.test(i.value)); i.parentElement.classList.toggle('bad',bad); if(bad&&ok){i.focus();ok=false;}});
     if(!ok) return;
-    const needs=[...f.querySelectorAll('[name=need]:checked')].map(c=>c.value).join(', ');
-    const body=`Name: ${f.elements['name'].value}\nBrand: ${f.brand.value}\nEmail: ${f.email.value}\nWhatsApp: ${f.phone.value}\nNeeds: ${needs}\nBudget: ${f.budget.value}\nLaunch: ${f.when.value}\n\n${f.msg.value}`;
-    const a=document.createElement('a'); a.href='mailto:clickandcraft@gmail.com?subject='+encodeURIComponent('Website brief from '+f.elements['name'].value)+'&body='+encodeURIComponent(body); a.click();
-    document.getElementById('done').classList.add('show');
+    const label=btn.innerHTML; btn.disabled=true; btn.textContent='Sending…';
+    try{
+      const r=await fetch('/api/contact',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({
+        name:f.elements['name'].value, brand:f.brand.value, email:f.email.value, phone:f.phone.value,
+        need:[...f.querySelectorAll('[name=need]:checked')].map(c=>c.value), budget:f.budget.value, when:f.when.value,
+        msg:f.msg.value, website:f.elements['website'].value})});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok){ document.getElementById('done').classList.add('show'); f.reset(); return; }
+      err.textContent=j.error||'Something went wrong. Please try again, or email clickandcraft@gmail.com.'; err.hidden=false;
+    }catch(_){ err.textContent='Could not reach the server. Please check your connection, or email clickandcraft@gmail.com.'; err.hidden=false; }
+    finally{ btn.disabled=false; btn.innerHTML=label; }
   });
 })();
 </script>
