@@ -1,12 +1,12 @@
 import { db, countSince, getBooking } from './_lib/db.js';
 import { json, html, readJson, clientIp, esc, HttpError } from './_lib/http.js';
 import { siteUrl } from './_lib/config.js';
-import { istDate, timeOptions } from './_lib/time.js';
+import { istDate, timeOptions, isValidDate, isSunday, addDays, fmtDay, slotLabel } from './_lib/time.js';
 import { sign, verify, ipHash } from './_lib/tokens.js';
 import { isAllowed, requireAdmin, sessionCookie, clearCookie } from './_lib/session.js';
 import { sendMail } from './_lib/mail.js';
 import { adminSignin, page, pageParts } from './_lib/templates.js';
-import { logFailures } from './_lib/notify.js';
+import { logFailures, alternativesFor, sendSorry } from './_lib/notify.js';
 import { declineBooking, approveBooking, WHY_NOT } from './_lib/decide.js';
 
 const { h, p, small, C, SANS } = pageParts;
@@ -152,6 +152,42 @@ async function remove(req) {
   return json(200, { ok: true });
 }
 
+// ---------- availability blocking ----------
+async function listBlocks() {
+  const { data } = must(await db().from('blocked_slots').select('id,slot_date,slot,reason,created_at')
+    .gte('slot_date', istDate()).order('slot_date').order('slot', { nullsFirst: true }));
+  return json(200, { rows: data });
+}
+
+async function block(req) {
+  const b = await readJson(req, 2000);
+  const date = String(b.date ?? '');
+  const today = istDate();
+  if (!isValidDate(date) || date < today || date > addDays(today, 365)) throw new HttpError(400, 'Pick a date from today up to a year ahead.');
+  if (isSunday(date)) throw new HttpError(400, 'Sundays are already closed.');
+  const slot = b.slot === null || b.slot === undefined || b.slot === '' ? null : Number(b.slot);
+  if (slot !== null && ![1, 2, 3].includes(slot)) throw new HttpError(400, 'Unknown slot.');
+  const reason = String(b.reason ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 200) || null;
+
+  const { data: r } = must(await db().rpc('block_slots', { p_date: date, p_slot: slot, p_reason: reason }));
+  const sb = db();
+  const rel = r.released.length ? must(await sb.from('bookings').select('*').in('id', r.released)).data : [];
+  const apps = r.approved.length ? must(await sb.from('bookings').select('visitor_name,visitor_email,slot,call_start').in('id', r.approved)).data : [];
+  if (!r.created && !rel.length) throw new HttpError(409, 'That is already blocked.');
+
+  logFailures('block', await Promise.allSettled(rel.map(async (x) => sendSorry(x, 'unavailable', await alternativesFor(x)))));
+  const what = `${fmtDay(date)} · ${slot ? slotLabel(slot) : 'whole day'}`;
+  return json(200, { ok: true, message: `Blocked ${what}.` + (rel.length ? ` ${rel.length} waiting request${rel.length > 1 ? 's were' : ' was'} released with an apology.` : ''),
+    released: rel.length, approvedCalls: apps.map((a) => ({ name: a.visitor_name, email: a.visitor_email, slot: a.slot, when: a.call_start })) });
+}
+
+async function unblock(req) {
+  const b = await readJson(req, 2000);
+  const { data } = must(await db().from('blocked_slots').delete().eq('id', needId(b.id)).select('id'));
+  if (!data.length) throw new HttpError(404, 'Not found');
+  return json(200, { ok: true });
+}
+
 // ---------- CSV export ----------
 const CSV_COLS = {
   leads: ['created_at', 'name', 'brand', 'email', 'phone', 'needs', 'budget', 'launch', 'message', 'status', 'admin_note'],
@@ -193,6 +229,9 @@ export default async (req, ctx) => {
       case 'GET bookings': requireAdmin(req); return await listBookings(url);
       case 'GET leads': requireAdmin(req); return await listLeads(url);
       case 'GET export': requireAdmin(req); return await exportCsv(url);
+      case 'GET blocks': requireAdmin(req); return await listBlocks();
+      case 'POST block': requireAdmin(req, { write: true }); return await block(req);
+      case 'POST unblock': requireAdmin(req, { write: true }); return await unblock(req);
       case 'POST decide': requireAdmin(req, { write: true }); return await decide(req);
       case 'POST update': requireAdmin(req, { write: true }); return await update(req);
       case 'POST delete': requireAdmin(req, { write: true }); return await remove(req);

@@ -1,4 +1,4 @@
-import { db, getBooking, countSince, pendingForSlot, approvedOnDay } from './_lib/db.js';
+import { db, getBooking, countSince, pendingForSlot, approvedOnDay, blockedSet } from './_lib/db.js';
 import { json, readJson, clientIp, HttpError } from './_lib/http.js';
 import { need } from './_lib/config.js';
 import { validateBooking } from './_lib/validate.js';
@@ -19,6 +19,10 @@ export default async (req, ctx) => {
 
     const now = new Date();
     if (!isBookable(v.date, v.slot, now)) {
+      return json(409, { code: 'slot_unavailable', error: 'That slot isn’t available any more. Please pick another.' });
+    }
+
+    if ((await blockedSet(v.date, v.date)).has(`${v.date}:${v.slot}`)) {
       return json(409, { code: 'slot_unavailable', error: 'That slot isn’t available any more. Please pick another.' });
     }
 
@@ -44,6 +48,7 @@ export default async (req, ctx) => {
       brand: v.brand, message: v.message, modes: v.modes, rebook_of: rebookOf, ip_hash: ip,
     }).select().single();
     if (error) {
+      if (error.code === 'CC001') return json(409, { code: 'slot_unavailable', error: 'That slot isn’t available any more. Please pick another.' });
       if (error.code === '23505') {
         return json(409, { code: 'duplicate', error: 'You’ve already requested this slot. We’ll email you as soon as it’s decided.' });
       }

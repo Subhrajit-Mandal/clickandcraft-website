@@ -35,3 +35,13 @@ export async function countSince(table, column, value, sinceIso) {
   if (error) throw error;
   return count ?? 0;
 }
+
+// Days/slots the studio has blocked, expanded to "YYYY-MM-DD:slot" keys (a whole-day block covers 1-3).
+export async function blockedSet(fromYmd, toYmd) {
+  const { data, error } = await db().from('blocked_slots').select('slot_date,slot')
+    .gte('slot_date', fromYmd).lte('slot_date', toYmd);
+  if (error) throw error;
+  const out = new Set();
+  for (const r of data) for (const id of r.slot == null ? [1, 2, 3] : [r.slot]) out.add(`${r.slot_date}:${id}`);
+  return out;
+}

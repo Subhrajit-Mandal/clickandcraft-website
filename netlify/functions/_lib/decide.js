@@ -14,6 +14,7 @@ export const WHY_NOT = {
   slot_passed: 'This slot has already started.',
   invalid_time: 'That start time doesn’t fit inside the slot.',
   invalid_mode: 'That call option wasn’t offered by the visitor.',
+  slot_blocked: 'This day or slot has been blocked in Availability.',
   not_found: 'Request not found.',
 };
 
