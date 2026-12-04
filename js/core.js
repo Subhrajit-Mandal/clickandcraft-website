@@ -40,49 +40,108 @@ window.CC = (function(){
   /* ---------- booking modal (injected once) ---------- */
   const book=document.createElement('div');
   book.className='book'; book.id='book'; book.setAttribute('data-lenis-prevent',''); book.setAttribute('role','dialog'); book.setAttribute('aria-modal','true'); book.setAttribute('aria-labelledby','bookTitle');
-  const days=[]; const d=new Date();
-  while(days.length<10){ d.setDate(d.getDate()+1); if(d.getDay()!==0) days.push(new Date(d)); }
-  const dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const MODES=[['meet','Google Meet'],['phone','Phone call'],['whatsapp','WhatsApp call']];
+  const waLink=`https://wa.me/${CONFIG.phoneRaw}`;
   book.innerHTML=`<div class="scrim" data-close></div>
   <form class="card" id="bookForm" novalidate>
     <button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
     <h3 id="bookTitle">Book a free consultation</h3>
-    <p class="sub">30 minutes on Google Meet or a phone call. We look at your brand and your current site, and tell you honestly what would help most.</p>
-    <span class="lab">Pick a day</span>
-    <div class="days">${days.map((x,i)=>`<input type="radio" name="day" id="bd${i}" value="${dn[x.getDay()]} ${x.getDate()} ${mn[x.getMonth()]}"${i===0?' checked':''}><label for="bd${i}"><small>${dn[x.getDay()]}</small><b>${x.getDate()}</b><small>${mn[x.getMonth()]}</small></label>`).join('')}</div>
-    <span class="lab">Pick a time (IST)</span>
-    <div class="pills">${['11:00 AM','1:00 PM','3:00 PM','5:00 PM','7:00 PM'].map((t,i)=>`<input type="radio" name="time" id="bt${i}" value="${t}"${i===1?' checked':''}><label for="bt${i}">${t}</label>`).join('')}</div>
-    <span class="lab">How should we meet?</span>
-    <div class="pills"><input type="radio" name="via" id="bv1" value="Google Meet" checked><label for="bv1">Google Meet</label><input type="radio" name="via" id="bv2" value="Phone call"><label for="bv2">Phone call</label><input type="radio" name="via" id="bv3" value="WhatsApp call"><label for="bv3">WhatsApp call</label></div>
+    <p class="sub">30 minutes on Google Meet, phone or WhatsApp. We look at your brand and your current site, and tell you honestly what would help most.</p>
+    <div id="bookSlots"><p class="note">Loading available times…</p></div>
+    <span class="lab">How can we call you? <small style="font-weight:600;color:var(--mute)">Pick one or more</small></span>
+    <div class="pills">${MODES.map(([v,l],i)=>`<input type="checkbox" name="via" id="bv${i}" value="${v}"${i===0?' checked':''}><label for="bv${i}">${l}</label>`).join('')}</div>
     <div class="frow" style="margin-top:18px">
       <div class="field"><label for="bn">Your name</label><input id="bn" name="name" autocomplete="name" required></div>
-      <div class="field"><label for="bp">Phone or email</label><input id="bp" name="contact" autocomplete="tel" required></div>
+      <div class="field"><label for="be">Email</label><input id="be" name="email" type="email" autocomplete="email" required></div>
     </div>
-    <div class="field"><label for="bb">Brand / website (optional)</label><input id="bb" name="brand" placeholder="yourbrand.com"></div>
-    <button class="btn big" type="submit">Request this slot ${arrow}</button>
-    <p class="note">This opens WhatsApp with your request ready to send to ${CONFIG.phone}. We confirm the slot within a few working hours.</p>
-    <div class="done" id="bookDone"><div><div class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg></div><h3>Almost booked.</h3><p>Send the WhatsApp message that just opened and we will confirm your slot. If nothing opened, message us on ${CONFIG.phone} or email ${CONFIG.email}.</p><button type="button" class="btn sm" data-close style="width:auto;margin-top:22px">Close</button></div></div>
+    <div class="frow">
+      <div class="field"><label for="bp">Phone / WhatsApp <small id="bpReq" style="font-weight:600;color:var(--mute)">(optional)</small></label><input id="bp" name="phone" type="tel" autocomplete="tel"></div>
+      <div class="field"><label for="bb">Brand / website (optional)</label><input id="bb" name="brand" placeholder="yourbrand.com"></div>
+    </div>
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p class="err" id="bookErr" role="alert" hidden></p>
+    <button class="btn big" type="submit" id="bookGo">Request this slot ${arrow}</button>
+    <p class="note">Free, no obligation. We email you as soon as your slot is confirmed. Prefer WhatsApp? <a href="${waLink}" target="_blank" rel="noopener">Message us on ${CONFIG.phone}</a>.</p>
+    <div class="done" id="bookDone" aria-live="polite"><div><div class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg></div><h3>Request sent.</h3><p>We have emailed you a copy. Once the studio confirms your slot you will get a confirmation with the exact call time. Nothing in your inbox? Check spam, or message us on ${CONFIG.phone}.</p><button type="button" class="btn sm" data-close style="width:auto;margin-top:22px">Close</button></div></div>
   </form>`;
   document.body.appendChild(book);
-  let lastFocus=null;
-  const openBook=()=>{
+
+  let lastFocus=null, cal=null, rebookTok=null;
+  const setErr=m=>{ const e=$('#bookErr'); e.textContent=m||''; e.hidden=!m; };
+  const syncPhone=()=>{ const need=$$('[name=via]:checked',book).some(c=>c.value!=='meet'); $('#bpReq').textContent=need?'(needed for calls)':'(optional)'; };
+  const openDay=d=>d.slots.some(s=>s.state==='open');
+
+  function drawTimes(day,preSlot){
+    const box=$('#bookTimes'); if(!day){ box.innerHTML=''; return; }
+    const pick=(day.slots.find(s=>s.id===preSlot&&s.state==='open')||day.slots.find(s=>s.state==='open')||{}).id;
+    box.innerHTML=day.slots.map(s=>`<input type="radio" name="slot" id="bt${s.id}" value="${s.id}"${s.id===pick?' checked':''}${s.state==='open'?'':' disabled'}><label for="bt${s.id}">${s.label}${s.state==='taken'?' · booked':''}</label>`).join('');
+  }
+  function drawSlots(pre){
+    const box=$('#bookSlots'), go=$('#bookGo');
+    if(!cal){ go.disabled=true; box.innerHTML=`<p class="note" style="margin:0 0 18px">Online booking isn’t available at the moment. <a href="${waLink}" target="_blank" rel="noopener">Message us on WhatsApp</a> and we will book you in.</p>`; return; }
+    const sel=(pre&&cal.days.find(d=>d.date===pre.date&&openDay(d)))||cal.days.find(openDay);
+    if(!sel){ go.disabled=true; box.innerHTML=`<p class="note" style="margin:0 0 18px">Every slot in the next ten days is taken or too close to start. <a href="${waLink}" target="_blank" rel="noopener">Message us on WhatsApp</a> and we will find you a time.</p>`; return; }
+    go.disabled=false;
+    box.innerHTML=`<span class="lab">Pick a day</span><div class="days">${cal.days.map((d,i)=>{ const [n,num,m]=d.label.split(' '); return `<input type="radio" name="day" id="bd${i}" value="${d.date}"${d===sel?' checked':''}${openDay(d)?'':' disabled'}><label for="bd${i}"><small>${n}</small><b>${num}</b><small>${m}</small></label>`; }).join('')}</div>
+    <span class="lab">Pick a time (IST)</span><div class="pills" id="bookTimes"></div>`;
+    drawTimes(sel,pre&&pre.slot);
+    $$('[name=day]',box).forEach(r=>r.addEventListener('change',()=>drawTimes(cal.days.find(d=>d.date===r.value))));
+  }
+  async function loadSlots(pre){
+    $('#bookSlots').innerHTML='<p class="note" style="margin:0 0 18px">Loading available times…</p>';
+    try{ const r=await fetch('/api/slots',{cache:'no-store'}); if(!r.ok) throw 0; cal=await r.json(); }catch(_){ cal=null; }
+    drawSlots(pre);
+  }
+
+  const openBook=(pre)=>{
     if(CONFIG.bookingUrl){ const a=document.createElement('a'); a.href=CONFIG.bookingUrl; a.target='_blank'; a.rel='noopener'; a.click(); return; }
-    lastFocus=document.activeElement; book.classList.add('open'); $('#bookDone').classList.remove('show');
-    lenis&&lenis.stop(); setTimeout(()=>$('#bn').focus(),300);
+    lastFocus=document.activeElement; setErr(''); book.classList.add('open'); $('#bookDone').classList.remove('show');
+    lenis&&lenis.stop(); loadSlots(pre&&pre.date?pre:null); setTimeout(()=>$('#bn').focus(),300);
   };
   const closeBook=()=>{ book.classList.remove('open'); lenis&&lenis.start(); lastFocus&&lastFocus.focus(); };
   document.addEventListener('click',e=>{ const t=e.target.closest('[data-book]'); if(t){e.preventDefault(); openBook();} });
   $$('[data-close]',book).forEach(b=>b.addEventListener('click',closeBook));
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&book.classList.contains('open')) closeBook(); });
-  $('#bookForm').addEventListener('submit',e=>{
-    e.preventDefault(); const f=e.target; let ok=true;
-    ['bn','bp'].forEach(id=>{const i=$('#'+id); const bad=!i.value.trim(); i.parentElement.classList.toggle('bad',bad); if(bad&&ok){i.focus();ok=false;}});
+  $$('[name=via]',book).forEach(c=>c.addEventListener('change',syncPhone));
+
+  $('#bookForm').addEventListener('submit',async e=>{
+    e.preventDefault(); const f=e.target; setErr('');
+    const val=n=>f.elements[n].value.trim();
+    const via=$$('[name=via]:checked',f).map(c=>c.value);
+    const day=(f.querySelector('[name=day]:checked')||{}).value, slot=(f.querySelector('[name=slot]:checked')||{}).value;
+    let ok=true;
+    const flag=(id,bad)=>{ const i=$('#'+id); i.parentElement.classList.toggle('bad',bad); if(bad&&ok){ i.focus(); ok=false; } };
+    flag('bn',!val('name')); flag('be',!/^\S+@\S+\.\S+$/.test(val('email'))); flag('bp',via.some(v=>v!=='meet')&&!val('phone'));
     if(!ok) return;
-    const v=n=>(f.querySelector(`[name=${n}]:checked`)||{}).value;
-    const msg=`Hi Click & Craft! I'd like a free consultation.\n\nDay: ${v('day')}\nTime: ${v('time')} IST\nVia: ${v('via')}\nName: ${f.elements['name'].value}\nContact: ${f.contact.value}${f.brand.value?`\nBrand: ${f.brand.value}`:''}`;
-    const a=document.createElement('a'); a.href=`https://wa.me/${CONFIG.phoneRaw}?text=${encodeURIComponent(msg)}`; a.target='_blank'; a.rel='noopener'; a.click();
-    $('#bookDone').classList.add('show');
+    if(!via.length) return setErr('Pick at least one way for us to call you.');
+    if(!day||!slot) return setErr('Please pick a day and a time.');
+    const go=$('#bookGo'), label=go.innerHTML; go.disabled=true; go.textContent='Sending…';
+    try{
+      const r=await fetch('/api/book',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({
+        name:val('name'),email:val('email'),phone:val('phone'),brand:val('brand'),modes:via,date:day,slot:+slot,website:val('website'),rebook:rebookTok})});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok){ $('#bookDone').classList.add('show'); return; }
+      setErr(j.error||'Something went wrong. Please try again, or message us on WhatsApp.');
+      if(r.status===409) loadSlots({date:day,slot:+slot});
+    }catch(_){ setErr('Could not reach the server. Check your connection, or message us on WhatsApp.'); }
+    finally{ go.disabled=!cal; go.innerHTML=label; }
   });
+
+  /* "Pick another time" links in apology emails: /?rebook=TOKEN&date=YYYY-MM-DD&slot=N */
+  (function(){
+    const q=new URLSearchParams(location.search), t=q.get('rebook'); if(!t) return;
+    const pre={date:q.get('date'),slot:+q.get('slot')};
+    history.replaceState(null,'',location.pathname);
+    setTimeout(()=>{
+      fetch('/api/rebook?t='+encodeURIComponent(t)).then(r=>r.ok?r.json():null).then(p=>{
+        if(p){ rebookTok=t; const f=$('#bookForm');
+          f.elements['name'].value=p.name||''; f.elements['email'].value=p.email||''; f.elements['phone'].value=p.phone||''; f.elements['brand'].value=p.brand||'';
+          $$('[name=via]',f).forEach(c=>c.checked=(p.modes||[]).includes(c.value)); syncPhone(); }
+        openBook(pre);
+      }).catch(()=>openBook(pre));
+    },700);
+  })();
 
   /* ---------- browser tab: call visitors back, welcome them when they return ---------- */
   (function(){
