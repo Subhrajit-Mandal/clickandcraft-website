@@ -1,12 +1,10 @@
-import { db, getBooking, pendingForSlot } from './_lib/db.js';
+import { getBooking, pendingForSlot } from './_lib/db.js';
 import { html, esc } from './_lib/http.js';
-import { MODES, need, CALL_MINUTES } from './_lib/config.js';
+import { MODES, CALL_MINUTES } from './_lib/config.js';
 import { verify } from './_lib/tokens.js';
-import { timeOptions, fmtDay, slotLabel, fmtInstant } from './_lib/time.js';
-import { sendMail } from './_lib/mail.js';
-import { page, pageParts, visitorApproved } from './_lib/templates.js';
-import { createMeetEvent, calendarConfigured } from './_lib/google.js';
-import { alternativesFor, sendSorry, logFailures } from './_lib/notify.js';
+import { timeOptions } from './_lib/time.js';
+import { page, pageParts } from './_lib/templates.js';
+import { declineBooking, approveBooking, WHY_NOT } from './_lib/decide.js';
 
 const { h, p, small, requestCard, C, SANS } = pageParts;
 const msg = (title, text, status = 200) => html(status, page(title, h(esc(title)) + p(text)));
@@ -45,55 +43,20 @@ async function act(token, time) {
   const b = await getBooking(tk.id);
   if (!b) return gone();
   if (b.status !== 'pending') return handled(b);
-  const sb = db();
 
   if (tk.a === 'decline') {
-    const { data, error } = await sb.rpc('decline_booking', { p_id: b.id });
-    if (error) throw error;
-    if (data.result !== 'declined') return handled(b);
-    logFailures('decline', await Promise.allSettled([sendSorry(b, 'declined', await alternativesFor(b))]));
+    const r = await declineBooking(b);
+    if (r.result !== 'declined') return handled(b);
     return msg('Declined', `${esc(b.visitor_name)} has been sent an apology with the nearest open times.`);
   }
 
-  const chosen = timeOptions(b.slot_date, b.slot).find((o) => o.value === String(time));
-  if (!chosen) return msg('Pick a time', 'Please go back and choose a start time from the list.', 400);
-  const { data: r, error } = await sb.rpc('approve_booking', { p_id: b.id, p_mode: tk.a, p_call_start: chosen.value, p_meet_link: null });
-  if (error) throw error;
+  const r = await approveBooking(b, tk.a, time);
+  if (r.result === 'bad_time') return msg('Pick a time', 'Please go back and choose a start time from the list.', 400);
   if (r.result === 'not_pending') return handled(b);
-  if (r.result !== 'approved') {
-    const why = { slot_taken: 'Another call is already approved for this slot.', slot_passed: 'This slot has already started.',
-      invalid_time: 'That start time doesn’t fit inside the slot.', invalid_mode: 'That call option wasn’t offered.', not_found: 'Request not found.' };
-    return msg('Not approved', why[r.result] ?? 'Something didn’t add up.', 409);
-  }
-
-  let meetLink = null;
-  if (tk.a === 'meet') {
-    try { ({ meetLink } = await createMeetEvent(b, new Date(chosen.value))); }
-    catch (e) { console.error('[decision] meet', e.message); meetLink = process.env.GOOGLE_MEET_FALLBACK_LINK || null; }
-    if (meetLink) await sb.from('bookings').update({ meet_link: meetLink }).eq('id', b.id);
-  }
-  const approved = { ...b, status: 'approved', chosen_mode: tk.a, call_start: chosen.value, meet_link: meetLink };
-
-  const released = r.released ?? [];
-  let rel = [];
-  if (released.length) {
-    const { data } = await sb.from('bookings').select('*').in('id', released);
-    rel = data ?? [];
-  }
-  const alts = rel.length ? await alternativesFor(b) : [];
-  const results = await Promise.allSettled([
-    sendMail({ to: b.visitor_email, ...visitorApproved({ b: approved }) }),
-    ...rel.map((x) => sendSorry(x, 'released', alts)),
-  ]);
-  logFailures('decision', results);
-
-  const notes = [];
-  if (results[0].status === 'rejected') notes.push(`⚠ The confirmation email to ${esc(b.visitor_email)} failed to send. Please contact them directly.`);
-  if (tk.a === 'meet' && !meetLink) notes.push('⚠ No Meet link could be created' + (calendarConfigured() ? ' (Google Calendar returned an error).' : ' (Google Calendar isn’t set up yet).') + ' The visitor was told a link will follow, so please send one.');
-  if (rel.length) notes.push(`${rel.length} other request${rel.length > 1 ? 's' : ''} for this slot ${rel.length > 1 ? 'were' : 'was'} released with an apology.`);
+  if (r.result !== 'approved') return msg('Not approved', esc(WHY_NOT[r.result] ?? 'Something didn’t add up.'), 409);
   return html(200, page('Approved', h('Approved ✓') +
-    p(`${esc(b.visitor_name)} is booked for <b>${esc(fmtInstant(new Date(chosen.value)))}</b> via ${esc(MODES[tk.a])}.`) +
-    notes.map((n) => p(n)).join('') + small('You can close this tab.')));
+    p(`${esc(b.visitor_name)} is booked for <b>${esc(r.whenText)}</b> via ${esc(r.modeText)}.`) +
+    r.notes.map((n) => p('⚠ ' + esc(n))).join('') + small('You can close this tab.')));
 }
 
 export default async (req) => {

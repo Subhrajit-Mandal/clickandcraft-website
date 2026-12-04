@@ -1,12 +1,13 @@
-import { db, countSince } from './_lib/db.js';
+import { db, countSince, getBooking } from './_lib/db.js';
 import { json, html, readJson, clientIp, esc, HttpError } from './_lib/http.js';
 import { siteUrl } from './_lib/config.js';
-import { istDate } from './_lib/time.js';
+import { istDate, timeOptions } from './_lib/time.js';
 import { sign, verify, ipHash } from './_lib/tokens.js';
 import { isAllowed, requireAdmin, sessionCookie, clearCookie } from './_lib/session.js';
 import { sendMail } from './_lib/mail.js';
 import { adminSignin, page, pageParts } from './_lib/templates.js';
 import { logFailures } from './_lib/notify.js';
+import { declineBooking, approveBooking, WHY_NOT } from './_lib/decide.js';
 
 const { h, p, small, C, SANS } = pageParts;
 const STATUSES = ['pending', 'approved', 'declined', 'released', 'expired'];
@@ -19,6 +20,24 @@ const int = (v, dflt, min, max) => { const n = parseInt(v, 10); return Number.is
 const cleanQ = (v) => String(v ?? '').replace(/[^\p{L}\p{N}@.+\- ]/gu, '').trim().slice(0, 60);
 const isYmd = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? ''));
 const must = (r) => { if (r.error) throw r.error; return r; };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const needId = (v) => { if (!UUID.test(String(v))) throw new HttpError(400, 'Bad id'); return String(v); };
+const cleanNote = (v) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, 2000) || null;
+// Pending rows carry the start times the operator can choose from.
+const withOptions = (rows) => rows.map((r) => (r.status === 'pending' ? { ...r, options: timeOptions(r.slot_date, r.slot) } : r));
+
+function bookingFilters(query, q) {
+  if (STATUSES.includes(q.get('status'))) query = query.eq('status', q.get('status'));
+  if (isYmd(q.get('from'))) query = query.gte('slot_date', q.get('from'));
+  if (isYmd(q.get('to'))) query = query.lte('slot_date', q.get('to'));
+  const s = cleanQ(q.get('q'));
+  return s ? query.or(`visitor_name.ilike.%${s}%,visitor_email.ilike.%${s}%,brand.ilike.%${s}%`) : query;
+}
+function leadFilters(query, q) {
+  if (LEAD_STATUSES.includes(q.get('status'))) query = query.eq('status', q.get('status'));
+  const s = cleanQ(q.get('q'));
+  return s ? query.or(`name.ilike.%${s}%,email.ilike.%${s}%,brand.ilike.%${s}%`) : query;
+}
 
 // ---------- sign-in ----------
 async function login(req, ctx) {
@@ -71,30 +90,92 @@ async function summary() {
     sb.from('bookings').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.from('leads').select('id', { count: 'exact', head: true }).eq('status', 'new'),
   ])).map(must);
-  return json(200, { upcoming: up.data, pending: pend.data, counts: { pending: nPend.count, newLeads: nLeads.count, upcoming: up.data.length } });
+  return json(200, { upcoming: up.data, pending: withOptions(pend.data), counts: { pending: nPend.count, newLeads: nLeads.count, upcoming: up.data.length } });
 }
 
 async function listBookings(url) {
   const q = url.searchParams, lim = int(q.get('limit'), 25, 1, 100), off = int(q.get('offset'), 0, 0, 100000);
-  let query = db().from('bookings').select(BOOKING_COLS, { count: 'exact' })
-    .order('slot_date', { ascending: false }).order('slot', { ascending: false }).order('created_at', { ascending: false }).range(off, off + lim - 1);
-  if (STATUSES.includes(q.get('status'))) query = query.eq('status', q.get('status'));
-  if (isYmd(q.get('from'))) query = query.gte('slot_date', q.get('from'));
-  if (isYmd(q.get('to'))) query = query.lte('slot_date', q.get('to'));
-  const s = cleanQ(q.get('q'));
-  if (s) query = query.or(`visitor_name.ilike.%${s}%,visitor_email.ilike.%${s}%,brand.ilike.%${s}%`);
+  const query = bookingFilters(db().from('bookings').select(BOOKING_COLS, { count: 'exact' })
+    .order('slot_date', { ascending: false }).order('slot', { ascending: false }).order('created_at', { ascending: false })
+    .range(off, off + lim - 1), q);
   const { data, count } = must(await query);
-  return json(200, { rows: data, total: count });
+  return json(200, { rows: withOptions(data), total: count });
 }
 
 async function listLeads(url) {
   const q = url.searchParams, lim = int(q.get('limit'), 25, 1, 100), off = int(q.get('offset'), 0, 0, 100000);
-  let query = db().from('leads').select(LEAD_COLS, { count: 'exact' }).order('created_at', { ascending: false }).range(off, off + lim - 1);
-  if (LEAD_STATUSES.includes(q.get('status'))) query = query.eq('status', q.get('status'));
-  const s = cleanQ(q.get('q'));
-  if (s) query = query.or(`name.ilike.%${s}%,email.ilike.%${s}%,brand.ilike.%${s}%`);
-  const { data, count } = must(await query);
+  const { data, count } = must(await leadFilters(db().from('leads').select(LEAD_COLS, { count: 'exact' })
+    .order('created_at', { ascending: false }).range(off, off + lim - 1), url.searchParams));
   return json(200, { rows: data, total: count });
+}
+
+// ---------- actions (all require the signed-in session AND the x-requested-with header) ----------
+async function decide(req) {
+  const b = await readJson(req, 2000);
+  const bk = await getBooking(needId(b.id));
+  if (!bk) throw new HttpError(404, 'Request not found');
+  if (b.action === 'decline') {
+    const r = await declineBooking(bk);
+    if (r.result !== 'declined') return json(409, { error: 'This request was already handled.' });
+    return json(200, { ok: true, message: `${bk.visitor_name} was sent an apology with the nearest open times.` });
+  }
+  if (b.action !== 'approve') throw new HttpError(400, 'Unknown action');
+  const r = await approveBooking(bk, String(b.mode), b.time);
+  if (r.result === 'bad_time') throw new HttpError(400, 'Choose a start time from the list.');
+  if (r.result === 'not_pending') return json(409, { error: 'This request was already handled.' });
+  if (r.result !== 'approved') return json(409, { error: WHY_NOT[r.result] ?? 'Could not approve this request.' });
+  return json(200, { ok: true, message: `${bk.visitor_name} is booked for ${r.whenText} via ${r.modeText}.`, notes: r.notes });
+}
+
+const kindTable = (k) => { if (k === 'lead') return ['leads', LEAD_COLS]; if (k === 'booking') return ['bookings', BOOKING_COLS]; throw new HttpError(400, 'Unknown kind'); };
+
+async function update(req) {
+  const b = await readJson(req, 5000);
+  const [table, cols] = kindTable(b.kind);
+  const patch = {};
+  if (b.note !== undefined) patch.admin_note = cleanNote(b.note);
+  if (b.status !== undefined) {
+    if (b.kind !== 'lead' || !LEAD_STATUSES.includes(b.status)) throw new HttpError(400, 'Invalid status');
+    patch.status = b.status;
+  }
+  if (!Object.keys(patch).length) throw new HttpError(400, 'Nothing to update');
+  const { data } = must(await db().from(table).update(patch).eq('id', needId(b.id)).select(cols));
+  if (!data.length) throw new HttpError(404, 'Not found');
+  return json(200, { ok: true, row: b.kind === 'booking' ? withOptions(data)[0] : data[0] });
+}
+
+async function remove(req) {
+  const b = await readJson(req, 2000);
+  const [table] = kindTable(b.kind);
+  const { data } = must(await db().from(table).delete().eq('id', needId(b.id)).select('id'));
+  if (!data.length) throw new HttpError(404, 'Not found');
+  return json(200, { ok: true });
+}
+
+// ---------- CSV export ----------
+const CSV_COLS = {
+  leads: ['created_at', 'name', 'brand', 'email', 'phone', 'needs', 'budget', 'launch', 'message', 'status', 'admin_note'],
+  bookings: ['created_at', 'slot_date', 'slot', 'status', 'visitor_name', 'visitor_email', 'visitor_phone', 'brand', 'modes', 'chosen_mode', 'call_start', 'meet_link', 'message', 'admin_note'],
+};
+function cell(v) {
+  let s = Array.isArray(v) ? v.join('; ') : String(v ?? '');
+  // Spreadsheet formula injection: text starting with = + - @ would run as a formula when opened.
+  if (/^[=+\-@\t\r]/.test(s) && !/^\+\d[\d\s-]{6,}$/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+async function exportCsv(url) {
+  const kind = url.searchParams.get('kind') === 'bookings' ? 'bookings' : 'leads';
+  const cols = CSV_COLS[kind], rows = [];
+  for (let off = 0; off < 10000; off += 1000) {
+    const base = kind === 'leads' ? db().from('leads').select(LEAD_COLS).order('created_at', { ascending: false })
+      : db().from('bookings').select(BOOKING_COLS).order('slot_date', { ascending: false }).order('slot', { ascending: false }).order('created_at', { ascending: false });
+    const { data } = must(await (kind === 'leads' ? leadFilters : bookingFilters)(base, url.searchParams).range(off, off + 999));
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  const csv = '\uFEFF' + [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\r\n') + '\r\n';
+  return new Response(csv, { status: 200, headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store',
+    'content-disposition': `attachment; filename="clickandcraft-${kind}-${istDate()}.csv"` } });
 }
 
 export default async (req, ctx) => {
@@ -111,6 +192,10 @@ export default async (req, ctx) => {
       case 'GET summary': requireAdmin(req); return await summary();
       case 'GET bookings': requireAdmin(req); return await listBookings(url);
       case 'GET leads': requireAdmin(req); return await listLeads(url);
+      case 'GET export': requireAdmin(req); return await exportCsv(url);
+      case 'POST decide': requireAdmin(req, { write: true }); return await decide(req);
+      case 'POST update': requireAdmin(req, { write: true }); return await update(req);
+      case 'POST delete': requireAdmin(req, { write: true }); return await remove(req);
       default: return json(404, { error: 'Not found' });
     }
   } catch (e) {
