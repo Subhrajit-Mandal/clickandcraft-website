@@ -6,7 +6,7 @@ import { timeOptions } from './_lib/time.js';
 import { page, pageParts } from './_lib/templates.js';
 import { declineBooking, approveBooking, WHY_NOT } from './_lib/decide.js';
 
-const { h, p, small, requestCard, C, SANS } = pageParts;
+const { h, p, small, requestCard } = pageParts;
 const msg = (title, text, status = 200) => html(status, page(title, h(esc(title)) + p(text)));
 const gone = () => msg('This link has expired', 'It may already have been used, or the slot has started. Check your inbox for a newer email.', 410);
 const handled = (b) => msg('Already handled', `This request is already <b>${esc(b.status)}</b>, so nothing was changed.`);
@@ -21,10 +21,10 @@ async function show(token) {
   const others = await pendingForSlot(b.slot_date, b.slot, b.id);
   const approve = tk.a !== 'decline';
   const select = approve
-    ? `<label style="display:block;margin:14px 0 6px;font:600 14px ${SANS}">Call start time (IST)</label>` +
-      `<select name="time" style="padding:10px 12px;font:15px ${SANS};border:1.5px solid ${C.ink};border-radius:10px;background:#fff">` +
+    ? `<label class="lb">Call start time (IST)</label>` +
+      `<select name="time">` +
       timeOptions(b.slot_date, b.slot).map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('') + `</select>` +
-      `<span style="font:13px ${SANS};color:${C.mute}"> &nbsp;${CALL_MINUTES}-minute call</span>`
+      `<span class="hint"> &nbsp;${CALL_MINUTES}-minute call</span>`
     : '';
   const warn = others.length
     ? p(`<b>${others.length} other request${others.length > 1 ? 's' : ''} for this slot</b> ${approve ? 'will be released and sent an apology with other times' : 'stay open'}.`)
@@ -33,7 +33,7 @@ async function show(token) {
   return html(200, page('Confirm', h(approve ? `Approve via ${esc(MODES[tk.a])}?` : 'Decline this request?') +
     requestCard(b) + warn +
     `<form method="post" action="/api/decision">` + `<input type="hidden" name="t" value="${esc(token)}">` + select +
-    `<div style="margin-top:20px"><button type="submit" style="padding:13px 22px;border:0;border-radius:999px;background:${C.ink};color:#F4EEE8;font:600 15px ${SANS};cursor:pointer">${esc(label)}</button></div></form>` +
+    `<div style="margin-top:20px"><button type="submit" class="btn">${esc(label)}</button></div></form>` +
     small('Nothing happens until you press the button.')));
 }
 

@@ -5,85 +5,121 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Admin · Click &amp; Craft</title>
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root{--cream:#F4EEE8;--paper:#FBF7F3;--ink:#1B0B11;--mute:#6B5B60;--line:#E2D6CC;--accent:#8B1D3D;--ok:#1f7a4d;--warn:#9a6a12;--bad:#9b2c2c}
+  :root{--cream:#F4EEE8;--paper:#FBF7F3;--ink:#1B0B11;--wine:#8C1C3C;--wine-deep:#5A0F26;--rose:#E66A8C;--blush:#F2D3DC;--mute:#75636B;--line:#E6DAD0;--ok:#1f7a4d;--warn:#9a6a12;--bad:#b3261e;--green:#7CF0A6;
+    --display:'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;--body:'Manrope','Helvetica Neue',Arial,sans-serif}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
-  h1,h2{font-family:Georgia,'Times New Roman',serif;font-weight:normal;margin:0}
   [hidden]{display:none!important}
-  .card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
-  .brand{font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
-  button,input,select{font:inherit}
-  .btn{display:inline-block;padding:10px 18px;border:0;border-radius:999px;background:var(--ink);color:var(--cream);font-weight:600;cursor:pointer}
-  .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
-  .btn:disabled{opacity:.5;cursor:default}
-  input,select{padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-width:0}
-  /* sign-in */
-  #login{max-width:420px;margin:12vh auto;padding:0 16px}
-  #login h1{font-size:30px;margin:6px 0 10px}
-  #login form{display:grid;gap:12px;margin-top:16px}
-  .msg{padding:10px 14px;border-radius:12px;font-size:14px;margin-top:14px}
+  body{margin:0;background:var(--cream);color:var(--ink);font:500 15px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+  h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:-.035em;line-height:1;margin:0}
+  em{font-style:normal;color:var(--rose)}
+  button,input,select,textarea{font:inherit}
+  a{color:var(--wine)}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:20px 22px}
+  /* buttons: wine pills, like the site */
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border:0;border-radius:999px;background:var(--wine);color:#fff;font:700 14px var(--body);cursor:pointer;transition:transform .15s,background .15s,box-shadow .15s}
+  .btn:hover{background:#a02045;transform:translateY(-1px)}
+  .btn.ghost{background:transparent;color:var(--wine);box-shadow:inset 0 0 0 1.5px var(--wine)}
+  .btn.ghost:hover{background:var(--blush)}
+  .btn.ghost.danger{color:var(--bad);box-shadow:inset 0 0 0 1.5px var(--bad)}
+  .btn.ghost.danger:hover{background:#fbe9e7}
+  .btn:disabled{opacity:.5;cursor:default;transform:none}
+  a.btn{text-decoration:none}
+  .btn.sm{padding:7px 15px;font-size:13px}
+  input,select,textarea{padding:10px 13px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);min-width:0;font:500 14px var(--body)}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--wine);box-shadow:0 0 0 3px rgba(140,28,60,.14)}
+  /* brand lockup */
+  .brandl{display:flex;align-items:center;gap:10px;color:var(--cream);text-decoration:none}
+  .brandl img{height:34px;width:auto;display:block}
+  .brandl b{font:700 21px var(--display);letter-spacing:-.04em;line-height:1}
+  .eyebrow{display:flex;align-items:center;gap:10px;font:700 12px var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--rose)}
+  .eyebrow:before{content:'';width:28px;height:1px;background:var(--rose)}
+  /* sign-in: the site's dark hero */
+  #login{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--ink) radial-gradient(90% 70% at 88% -10%,var(--wine-deep) 0%,var(--ink) 62%);color:var(--cream)}
+  .loginbox{width:100%;max-width:440px}
+  .loginbox .brandl{margin-bottom:44px}
+  #login h1{font-size:52px;margin:16px 0 14px;color:var(--cream)}
+  #login p{color:#BDA9B1;margin:0}
+  #login form{display:grid;gap:12px;margin-top:24px}
+  #login input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:var(--cream);padding:14px 16px}
+  #login input::placeholder{color:#8f7b84}
+  #login input:focus{border-color:var(--rose);box-shadow:0 0 0 3px rgba(230,106,140,.2)}
+  #login .btn{justify-content:center;padding:14px 20px;font-size:15px}
+  .msg{padding:11px 15px;border-radius:12px;font-size:14px;margin-top:14px}
   .msg.ok{background:#e6f3ec;color:#1b5b3b}.msg.err{background:#fbe9ec;color:#8a1f3a}
-  /* app */
-  header{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:5}
-  header nav{display:flex;gap:4px;flex:1}
-  header nav a{padding:7px 14px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:600}
-  header nav a.on{background:var(--ink);color:var(--cream)}
-  header .who{font-size:13px;color:var(--mute);display:flex;gap:12px;align-items:center}
-  main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
-  .stat b{display:block;font:normal 34px Georgia,serif}.stat span{color:var(--mute);font-size:13px}
-  h2{font-size:22px;margin:26px 0 10px}
-  .bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+  #login .msg.ok{background:rgba(124,240,166,.12);color:#9ff0bd}#login .msg.err{background:rgba(230,106,140,.16);color:#ffb3c6}
+  /* app header: dark bar, glass nav pill */
+  header.top{position:sticky;top:0;z-index:5;background:var(--ink) radial-gradient(70% 220% at 90% -60%,var(--wine-deep) 0%,var(--ink) 70%);border-bottom:1px solid rgba(255,255,255,.07)}
+  header .in{max-width:1040px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:12px 20px}
+  header nav{display:flex;gap:2px;padding:4px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:999px;margin:0 auto}
+  header nav a{padding:8px 16px;border-radius:999px;color:#E9DFE3;text-decoration:none;font:700 14px var(--body);transition:background .15s}
+  header nav a:hover{background:rgba(255,255,255,.08)}
+  header nav a.on{background:var(--wine);color:#fff}
+  header .who{font-size:13px;color:#BDA9B1;display:flex;gap:12px;align-items:center}
+  header .who .btn.ghost{color:var(--cream);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.32)}
+  header .who .btn.ghost:hover{background:rgba(255,255,255,.1)}
+  main{max-width:1040px;margin:0 auto;padding:28px 20px 90px}
+  /* stats: dark cards with the wine glow */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:28px}
+  .stat{background:var(--ink) radial-gradient(120% 150% at 100% -25%,var(--wine-deep) 0%,var(--ink) 66%);border:1px solid rgba(255,255,255,.06);color:var(--cream);border-radius:20px;padding:20px 22px}
+  .stat b{display:block;font:700 46px/1 var(--display);letter-spacing:-.04em}
+  .stat:nth-child(1) b{color:var(--rose)}
+  .stat span{display:block;margin-top:8px;color:#BDA9B1;font-size:13px;font-weight:600}
+  h2{font-size:28px;margin:32px 0 14px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
   .bar input[type=search]{flex:1;min-width:180px}
-  .row{background:var(--paper);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
-  .row>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:13px 16px}
+  .row{background:var(--paper);border:1px solid var(--line);border-radius:18px;margin-bottom:10px;transition:border-color .15s,box-shadow .15s}
+  .row:hover,.row[open]{border-color:#D8BFC8}
+  .row[open]{box-shadow:0 14px 34px -22px rgba(90,15,38,.55)}
+  .row>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:14px 18px}
   .row>summary::-webkit-details-marker{display:none}
-  .row .n{font-weight:700;min-width:140px}.row .m{color:var(--mute);font-size:14px}.row .sp{flex:1}
-  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;text-transform:capitalize;background:#eee;color:#444}
-  .b-approved,.b-won{background:#e6f3ec;color:var(--ok)}.b-pending,.b-new{background:#fdf1d8;color:var(--warn)}
+  .row .n{font-weight:800;min-width:140px}.row .m{color:var(--mute);font-size:14px;font-weight:600}.row .sp{flex:1}
+  .badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;text-transform:capitalize;background:#eee;color:#444}
+  .b-approved,.b-won{background:#e3f4ea;color:var(--ok)}.b-pending,.b-new{background:var(--blush);color:var(--wine)}
   .b-declined,.b-released,.b-expired,.b-lost{background:#f3e4e4;color:var(--bad)}.b-contacted{background:#e5ecf8;color:#2b4c8c}
-  .detail{padding:2px 16px 16px;border-top:1px solid var(--line);display:grid;grid-template-columns:140px 1fr;gap:6px 14px;font-size:14px}
-  .detail dt{color:var(--mute)}.detail dd{margin:0;word-break:break-word}.detail a{color:var(--accent)}
+  .detail{padding:4px 18px 16px;border-top:1px solid var(--line);display:grid;grid-template-columns:140px 1fr;gap:6px 14px;font-size:14px}
+  .detail dt{color:var(--mute);font-weight:600}.detail dd{margin:0;word-break:break-word}
   .empty{color:var(--mute);padding:18px 4px}
   .more{text-align:center;margin-top:16px}
-  /* stage 2: actions */
-  .act{margin:12px 16px 0;padding:14px;border:1.5px dashed var(--line);border-radius:12px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
-  .act label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+  .act{margin:12px 18px 0;padding:15px;border:1.5px dashed #D8BFC8;border-radius:14px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;background:#fff8fa}
+  .act label,.fl{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
   .act .hint,.tools .hint{flex-basis:100%;font-size:12.5px;color:var(--mute);margin:0}
-  .tools{padding:12px 16px 16px;display:grid;gap:10px}
-  .tools textarea{width:100%;min-height:64px;padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;resize:vertical;background:#fff;color:var(--ink)}
+  .tools{padding:12px 18px 18px;display:grid;gap:10px}
+  .tools textarea{width:100%;min-height:64px;resize:vertical}
   .tools .line{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
-  .tools .line label{font-size:13px;color:var(--mute)}
-  a.btn{text-decoration:none}
-  .fl{display:grid;gap:4px;font-size:13px;color:var(--mute)}
-  .btn.sm{padding:6px 14px;font-size:13px}
-  .btn.ghost.danger{color:var(--bad);border-color:var(--bad)}
-  .flash{font-size:13px;color:var(--ok)}.flash.err{color:var(--bad)}
-  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:92vw;background:var(--ink);color:var(--cream);padding:12px 18px;border-radius:14px;font-size:14px;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.25)}
-  #toast.err{background:var(--bad)}
-  @media(max-width:560px){.detail{grid-template-columns:1fr}.detail dt{margin-top:6px}header nav{order:3;flex-basis:100%}}
+  .tools .line label{font-size:13px;color:var(--mute);font-weight:600}
+  .flash{font-size:13px;color:var(--ok);font-weight:700}.flash.err{color:var(--bad)}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:92vw;background:var(--ink);color:var(--cream);padding:13px 20px;border-radius:16px;font-size:14px;font-weight:600;z-index:20;box-shadow:0 12px 36px rgba(0,0,0,.3)}
+  #toast:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:10px}
+  #toast.err{background:var(--bad)}#toast.err:before{background:#fff}
+  @media(max-width:620px){.stats{grid-template-columns:repeat(3,1fr);gap:8px}.stat{padding:14px 14px}.stat b{font-size:30px!important}.stat span{font-size:11.5px;margin-top:6px}.detail{grid-template-columns:1fr}.detail dt{margin-top:6px}header nav{order:3;flex-basis:100%;justify-content:center;overflow-x:auto}#login h1{font-size:42px}}
 </style>
 </head>
 <body>
 
 <div id="login" hidden>
-  <div class="brand">Click &amp; Craft</div>
-  <h1>Studio admin</h1>
-  <p style="color:var(--mute);margin:0">Enter your email and we’ll send you a one-time sign-in link. No password needed.</p>
-  <form id="loginForm">
-    <input type="email" id="email" placeholder="you@example.com" autocomplete="email" required>
-    <button class="btn" type="submit" id="loginBtn">Email me a sign-in link</button>
-  </form>
-  <div id="loginMsg" class="msg" hidden></div>
+  <div class="loginbox">
+    <a class="brandl" href="/"><img src="assets/logo-sm.png" alt=""><b>click&amp;craft</b></a>
+    <div class="eyebrow">Studio admin</div>
+    <h1>Welcome <em>back.</em></h1>
+    <p>Enter your email and we’ll send you a one-time sign-in link. No password needed.</p>
+    <form id="loginForm">
+      <input type="email" id="email" placeholder="you@example.com" autocomplete="email" required>
+      <button class="btn" type="submit" id="loginBtn">Email me a sign-in link</button>
+    </form>
+    <div id="loginMsg" class="msg" hidden></div>
+  </div>
 </div>
 
 <div id="app" hidden>
-  <header>
-    <span class="brand">Click &amp; Craft</span>
+  <header class="top"><div class="in">
+    <a class="brandl" href="/" title="Back to the website"><img src="assets/logo-sm.png" alt=""><b>click&amp;craft</b></a>
     <nav id="tabs"><a href="#today" data-t="today">Today</a><a href="#bookings" data-t="bookings">Bookings</a><a href="#leads" data-t="leads">Leads</a><a href="#availability" data-t="availability">Availability</a></nav>
-    <span class="who"><span id="who"></span><button class="btn ghost" id="logout" style="padding:6px 14px">Sign out</button></span>
-  </header>
+    <span class="who"><span id="who"></span><button class="btn ghost sm" id="logout">Sign out</button></span>
+  </div></header>
   <main id="view"></main>
 </div>
 
