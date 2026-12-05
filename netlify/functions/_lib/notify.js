@@ -2,7 +2,7 @@ import { siteUrl } from './config.js';
 import { bookableDays, nearestOpen, fmtDay, slotLabel, slotStart } from './time.js';
 import { takenSet, blockedSet } from './db.js';
 import { sign } from './tokens.js';
-import { sendMail } from './mail.js';
+import { queueMail } from './outbox.js';
 import { visitorSorry } from './templates.js';
 
 const DAY = 864e5;
@@ -27,7 +27,7 @@ export async function sendSorry(b, reason, alts) {
     url: `${siteUrl()}/?rebook=${encodeURIComponent(token)}&date=${a.ymd}&slot=${a.slot}#book`,
   }));
   const m = visitorSorry({ b, reason, alternatives });
-  return sendMail({ to: b.visitor_email, ...m });
+  return queueMail('visitor_sorry', { to: b.visitor_email, ...m });
 }
 
 export function logFailures(label, results) {

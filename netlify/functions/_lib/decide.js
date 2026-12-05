@@ -2,7 +2,7 @@
 // (decision.js) and by the admin page (admin.js), so they can never disagree.
 import { db } from './db.js';
 import { timeOptions } from './time.js';
-import { sendMail } from './mail.js';
+import { queueMail } from './outbox.js';
 import { visitorApproved } from './templates.js';
 import { createMeetEvent, calendarConfigured } from './google.js';
 import { alternativesFor, sendSorry, logFailures } from './notify.js';
@@ -51,14 +51,13 @@ export async function approveBooking(b, mode, time) {
     rel = data ?? [];
   }
   const alts = rel.length ? await alternativesFor(b) : [];
-  const results = await Promise.allSettled([
-    sendMail({ to: b.visitor_email, ...visitorApproved({ b: approved }) }),
+  const [approvedMail] = await Promise.all([
+    queueMail('visitor_approved', { to: b.visitor_email, ...visitorApproved({ b: approved }) }),
     ...rel.map((x) => sendSorry(x, 'released', alts)),
   ]);
-  logFailures('decide', results);
 
   const notes = [];
-  if (results[0].status === 'rejected') notes.push(`The confirmation email to ${b.visitor_email} failed to send. Please contact them directly.`);
+  if (!approvedMail.sent) notes.push(`The confirmation email to ${b.visitor_email} could not be sent just now. It will be retried automatically; if it keeps failing it will appear on the Today page, and you may want to contact them directly.`);
   if (mode === 'meet' && !meetLink) notes.push('No Meet link could be created' + (calendarConfigured() ? ' (Google Calendar returned an error).' : ' (Google Calendar isn’t set up yet).') + ' The visitor was told a link will follow, so please send one.');
   if (rel.length) notes.push(`${rel.length} other request${rel.length > 1 ? 's' : ''} for this slot ${rel.length > 1 ? 'were' : 'was'} released with an apology.`);
   return { result: 'approved', when: chosen.value, whenText: fmtInstant(new Date(chosen.value)), modeText: MODES[mode], notes, released: rel.length };

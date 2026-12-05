@@ -4,9 +4,9 @@ import { need } from './_lib/config.js';
 import { validateBooking } from './_lib/validate.js';
 import { isBookable } from './_lib/time.js';
 import { ipHash, verify } from './_lib/tokens.js';
-import { sendMail } from './_lib/mail.js';
+import { queueMail } from './_lib/outbox.js';
 import { operatorRequest, visitorAck } from './_lib/templates.js';
-import { decisionLinks, logFailures } from './_lib/notify.js';
+import { decisionLinks } from './_lib/notify.js';
 
 // POST /api/book: store a request, alert the operator, acknowledge the visitor.
 export default async (req, ctx) => {
@@ -57,10 +57,10 @@ export default async (req, ctx) => {
 
     const [others, approved] = await Promise.all([pendingForSlot(b.slot_date, b.slot, b.id), approvedOnDay(b.slot_date)]);
     const op = operatorRequest({ b, others, approved, links: decisionLinks(b, now) });
-    logFailures('book', await Promise.allSettled([
-      sendMail({ to: need('OPERATOR_EMAIL'), replyTo: b.visitor_email, ...op }),
-      sendMail({ to: b.visitor_email, ...visitorAck({ b }) }),
-    ]));
+    await Promise.all([
+      queueMail('operator_request', { to: need('OPERATOR_EMAIL'), replyTo: b.visitor_email, ...op }),
+      queueMail('visitor_ack', { to: b.visitor_email, ...visitorAck({ b }) }),
+    ]);
     return json(200, { ok: true });
   } catch (e) {
     if (e instanceof HttpError) return json(e.status, { error: e.message });
