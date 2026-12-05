@@ -9,7 +9,7 @@ import { adminSignin, page, pageParts } from './_lib/templates.js';
 import { logFailures, alternativesFor, sendSorry } from './_lib/notify.js';
 import { declineBooking, approveBooking, WHY_NOT } from './_lib/decide.js';
 
-const { h, p, small, C, SANS } = pageParts;
+const { h, p, small } = pageParts;
 const STATUSES = ['pending', 'approved', 'declined', 'released', 'expired'];
 const LEAD_STATUSES = ['new', 'contacted', 'won', 'lost'];
 const BOOKING_COLS = 'id,slot_date,slot,status,visitor_name,visitor_email,visitor_phone,brand,message,modes,chosen_mode,call_start,meet_link,created_at,decided_at,admin_note';
@@ -58,7 +58,7 @@ async function login(req, ctx) {
 }
 
 const expired = () => html(410, page('Link expired', h('This link has expired') +
-  p('Sign-in links work once and last 15 minutes. <a href="/admin" style="color:inherit">Request a new one</a>.')));
+  p('Sign-in links work once and last 15 minutes. <a href="/admin">Request a new one</a>.')));
 
 function verifyPage(url) {
   const t = url.searchParams.get('t');
@@ -66,7 +66,7 @@ function verifyPage(url) {
   if (tk?.t !== 'adminlink' || !isAllowed(tk.e)) return expired();
   return html(200, page('Sign in', h('Sign in to admin?') + p(`You are signing in as <b>${esc(tk.e)}</b>.`) +
     `<form method="post" action="/api/admin/verify"><input type="hidden" name="t" value="${esc(t)}">` +
-    `<button type="submit" style="padding:13px 22px;border:0;border-radius:999px;background:${C.ink};color:#F4EEE8;font:600 15px ${SANS};cursor:pointer">Sign in</button></form>` +
+    `<button type="submit" class="btn">Sign in</button></form>` +
     small('This button is here so email scanners can’t use up your link.')));
 }
 

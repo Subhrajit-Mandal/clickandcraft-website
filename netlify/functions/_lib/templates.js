@@ -137,22 +137,32 @@ export function adminSignin({ link }) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Operator confirmation pages (small standalone pages; restyled in the next step)
+// Operator confirmation pages: same look as the admin page (dark bar, brand fonts, wine pills)
 // ---------------------------------------------------------------------------------------------
-const C = { ink: '#1B0B11', cream: '#F4EEE8', paper: '#FBF7F3', line: '#E2D6CC', mute: '#6B5B60' };
-const SERIF = "Georgia,'Times New Roman',serif";
-const SANS = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-const btn = (href, label, dark = true) =>
-  `<a href="${esc(href)}" style="display:inline-block;margin:4px 8px 4px 0;padding:12px 20px;border-radius:999px;` +
-  `font:600 14px ${SANS};text-decoration:none;background:${dark ? C.ink : 'transparent'};` +
-  `color:${dark ? C.cream : C.ink};border:1.5px solid ${C.ink}">${esc(label)}</a>`;
-const rows = (pairs) => `<table role="presentation" width="100%" style="border-collapse:collapse;margin:14px 0">` +
-  pairs.filter(Boolean).map(([k, v]) => `<tr><td style="padding:8px 12px 8px 0;border-bottom:1px solid ${C.line};` +
-  `font:13px ${SANS};color:${C.mute};white-space:nowrap;vertical-align:top">${esc(k)}</td>` +
-  `<td style="padding:8px 0;border-bottom:1px solid ${C.line};font:15px ${SANS};color:${C.ink}">${v}</td></tr>`).join('') + `</table>`;
-const h = (t) => `<h1 style="margin:0 0 6px;font:normal 26px/1.2 ${SERIF};color:${C.ink}">${t}</h1>`;
-const p = (t) => `<p style="margin:12px 0;font:15px/1.6 ${SANS};color:${C.ink}">${t}</p>`;
-const small = (t) => `<p style="margin:16px 0 0;font:12px/1.5 ${SANS};color:${C.mute}">${t}</p>`;
+const FONTS = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Manrope:wght@500;600;700;800&display=swap';
+const PAGE_CSS = `:root{--cream:#F4EEE8;--paper:#FBF7F3;--ink:#1B0B11;--wine:#8C1C3C;--wine-deep:#5A0F26;--rose:#E66A8C;--blush:#F2D3DC;--mute:#75636B;--line:#E6DAD0;--display:'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;--body:'Manrope','Helvetica Neue',Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:500 15px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+header.top{background:var(--ink) radial-gradient(70% 220% at 90% -60%,var(--wine-deep) 0%,var(--ink) 70%)}
+header .in{max-width:620px;margin:0 auto;padding:14px 18px}
+.brandl{display:inline-flex;align-items:center;gap:10px;color:var(--cream);text-decoration:none}.brandl img{height:34px;display:block}
+.brandl b{font:700 21px var(--display);letter-spacing:-.04em;line-height:1}
+main{max-width:620px;margin:0 auto;padding:28px 18px 70px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:28px}
+h1{font:700 34px/1 var(--display);letter-spacing:-.035em;margin:0 0 12px}p{margin:12px 0}
+.small{font-size:12.5px;color:var(--mute);margin:18px 0 0}
+a{color:var(--wine)}
+.kv{width:100%;border-collapse:collapse;margin:14px 0}.kv td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top}.kv td:first-child{color:var(--mute);font-weight:600;font-size:13px;white-space:nowrap;padding-right:14px}
+.btn{display:inline-flex;align-items:center;padding:12px 22px;border:0;border-radius:999px;background:var(--wine);color:#fff;font:700 15px var(--body);text-decoration:none;cursor:pointer;margin:4px 8px 4px 0}
+.btn:hover{background:#a02045}.btn.ghost{background:transparent;color:var(--wine);box-shadow:inset 0 0 0 1.5px var(--wine)}
+.lb{display:block;margin:16px 0 6px;font-weight:700;font-size:14px}.hint{font-size:13px;color:var(--mute)}
+select{padding:10px 13px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font:500 15px var(--body);color:var(--ink)}
+select:focus{outline:none;border-color:var(--wine);box-shadow:0 0 0 3px rgba(140,28,60,.14)}`;
+
+const rows = (pairs) => `<table class="kv">${pairs.filter(Boolean).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')}</table>`;
+const h = (t) => `<h1>${t}</h1>`;
+const p = (t) => `<p>${t}</p>`;
+const small = (t) => `<p class="small">${t}</p>`;
+const btn = (href, label, dark = true) => `<a class="btn${dark ? '' : ' ghost'}" href="${esc(href)}">${esc(label)}</a>`;
 const requestCard = (b) => rows([
   ['Name', esc(b.visitor_name)], b.brand && ['Brand', esc(b.brand)], ['Email', esc(b.visitor_email)],
   b.visitor_phone && ['Phone', esc(b.visitor_phone)], ['Slot', `<b>${esc(slotText(b))}</b>`],
@@ -162,9 +172,10 @@ const requestCard = (b) => rows([
 
 export function page(title, inner) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-    `<meta name="robots" content="noindex"><title>${esc(title)}</title></head>` +
-    `<body style="margin:0;background:${C.cream};font-family:${SANS};color:${C.ink}"><div style="max-width:560px;margin:0 auto;padding:32px 16px">` +
-    `<div style="font:600 13px ${SANS};letter-spacing:.14em;text-transform:uppercase;color:${C.mute};margin-bottom:14px">${esc(BRAND)}</div>` +
-    `<div style="background:${C.paper};border:1px solid ${C.line};border-radius:18px;padding:26px">${inner}</div></div></body></html>`;
+    `<meta name="robots" content="noindex"><title>${esc(title)} · ${esc(BRAND)}</title><link rel="icon" href="/assets/favicon.png">` +
+    `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="${FONTS}" rel="stylesheet">` +
+    `<style>${PAGE_CSS}</style></head><body>` +
+    `<header class="top"><div class="in"><a class="brandl" href="/"><img src="/assets/logo-sm.png" alt=""><b>click&amp;craft</b></a></div></header>` +
+    `<main><div class="card">${inner}</div></main></body></html>`;
 }
-export const pageParts = { h, p, rows, small, requestCard, btn, C, SANS };
+export const pageParts = { h, p, rows, small, requestCard, btn };
