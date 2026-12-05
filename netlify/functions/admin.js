@@ -8,11 +8,15 @@ import { sendMail } from './_lib/mail.js';
 import { adminSignin, page, pageParts } from './_lib/templates.js';
 import { logFailures, alternativesFor, sendSorry } from './_lib/notify.js';
 import { declineBooking, approveBooking, WHY_NOT } from './_lib/decide.js';
+import { processOutbox } from './_lib/outbox.js';
 
 const { h, p, small } = pageParts;
 const STATUSES = ['pending', 'approved', 'declined', 'released', 'expired'];
 const LEAD_STATUSES = ['new', 'contacted', 'won', 'lost'];
 const BOOKING_COLS = 'id,slot_date,slot,status,visitor_name,visitor_email,visitor_phone,brand,message,modes,chosen_mode,call_start,meet_link,created_at,decided_at,admin_note';
+// An email "needs attention" once it has failed for good, or has already failed three times.
+const EMAIL_COLS = 'id,kind,to_email,subject,status,attempts,last_error,created_at,next_attempt_at';
+const emailProblems = (q) => q.or('status.eq.failed,and(status.eq.pending,attempts.gte.3)');
 const LEAD_COLS = 'id,name,brand,email,phone,needs,budget,launch,message,status,admin_note,created_at';
 
 const int = (v, dflt, min, max) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt; };
@@ -84,13 +88,14 @@ async function verifyPost(req) {
 // ---------- read-only data ----------
 async function summary() {
   const sb = db();
-  const [up, pend, nPend, nLeads] = (await Promise.all([
+  const [up, pend, nPend, nLeads, nMail] = (await Promise.all([
     sb.from('bookings').select(BOOKING_COLS).eq('status', 'approved').gte('call_start', new Date().toISOString()).order('call_start').limit(30),
     sb.from('bookings').select(BOOKING_COLS).eq('status', 'pending').gte('slot_date', istDate()).order('slot_date').order('slot').order('created_at').limit(50),
     sb.from('bookings').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.from('leads').select('id', { count: 'exact', head: true }).eq('status', 'new'),
+    emailProblems(sb.from('email_outbox').select('id', { count: 'exact', head: true })),
   ])).map(must);
-  return json(200, { upcoming: up.data, pending: withOptions(pend.data), counts: { pending: nPend.count, newLeads: nLeads.count, upcoming: up.data.length } });
+  return json(200, { upcoming: up.data, pending: withOptions(pend.data), counts: { pending: nPend.count, newLeads: nLeads.count, upcoming: up.data.length, emailProblems: nMail.count } });
 }
 
 async function listBookings(url) {
@@ -148,6 +153,28 @@ async function remove(req) {
   const b = await readJson(req, 2000);
   const [table] = kindTable(b.kind);
   const { data } = must(await db().from(table).delete().eq('id', needId(b.id)).select('id'));
+  if (!data.length) throw new HttpError(404, 'Not found');
+  return json(200, { ok: true });
+}
+
+// ---------- email outbox ----------
+async function listEmails() {
+  const { data } = must(await emailProblems(db().from('email_outbox').select(EMAIL_COLS)).order('created_at', { ascending: false }).limit(50));
+  return json(200, { rows: data });
+}
+async function emailRetry(req) {
+  const id = needId((await readJson(req, 2000)).id);
+  const { data } = must(await db().from('email_outbox')
+    .update({ status: 'pending', attempts: 0, next_attempt_at: new Date().toISOString(), last_error: null })
+    .eq('id', id).in('status', ['pending', 'failed']).select('id'));
+  if (!data.length) throw new HttpError(404, 'Not found');
+  await processOutbox();                                   // try right now instead of waiting for the next job
+  const { data: row } = must(await db().from('email_outbox').select(EMAIL_COLS).eq('id', id).maybeSingle());
+  return json(200, { ok: true, sent: row?.status === 'sent', row });
+}
+async function emailDismiss(req) {
+  const id = needId((await readJson(req, 2000)).id);
+  const { data } = must(await db().from('email_outbox').delete().eq('id', id).in('status', ['pending', 'failed']).select('id'));
   if (!data.length) throw new HttpError(404, 'Not found');
   return json(200, { ok: true });
 }
@@ -230,6 +257,9 @@ export default async (req, ctx) => {
       case 'GET leads': requireAdmin(req); return await listLeads(url);
       case 'GET export': requireAdmin(req); return await exportCsv(url);
       case 'GET blocks': requireAdmin(req); return await listBlocks();
+      case 'GET emails': requireAdmin(req); return await listEmails();
+      case 'POST email-retry': requireAdmin(req, { write: true }); return await emailRetry(req);
+      case 'POST email-dismiss': requireAdmin(req, { write: true }); return await emailDismiss(req);
       case 'POST block': requireAdmin(req, { write: true }); return await block(req);
       case 'POST unblock': requireAdmin(req, { write: true }); return await unblock(req);
       case 'POST decide': requireAdmin(req, { write: true }); return await decide(req);

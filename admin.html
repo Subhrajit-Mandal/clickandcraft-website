@@ -79,6 +79,9 @@
   .row .n{font-weight:800;min-width:140px}.row .m{color:var(--mute);font-size:14px;font-weight:600}.row .sp{flex:1}
   .badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;text-transform:capitalize;background:#eee;color:#444}
   .b-approved,.b-won{background:#e3f4ea;color:var(--ok)}.b-pending,.b-new{background:var(--blush);color:var(--wine)}
+  .b-failed{background:#f3e4e4;color:var(--bad)}.b-retrying{background:var(--blush);color:var(--wine)}
+  .alertbox{background:#fff4f6;border:1.5px solid #E9B8C5;border-radius:20px;padding:18px 20px;margin-bottom:26px}
+  .mrow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:3px 0}.mail{padding:12px 16px}.mail .small{color:var(--mute);font-size:13px;word-break:break-word}
   .b-declined,.b-released,.b-expired,.b-lost{background:#f3e4e4;color:var(--bad)}.b-contacted{background:#e5ecf8;color:#2b4c8c}
   .detail{padding:4px 18px 16px;border-top:1px solid var(--line);display:grid;grid-template-columns:140px 1fr;gap:6px 14px;font-size:14px}
   .detail dt{color:var(--mute);font-weight:600}.detail dd{margin:0;word-break:break-word}
@@ -247,6 +250,25 @@ function leadRow(l) {
     ]) + tools('lead', l) + '</details>';
 }
 
+/* ---------- emails that could not be delivered ---------- */
+const MAILKIND = { operator_request: 'Booking alert', visitor_ack: 'Request receipt', visitor_approved: 'Confirmation', visitor_sorry: 'Apology', operator_reminder: 'Reminder', operator_lead: 'New brief alert' };
+const mailRow = (m) => `<div class="row mail" data-id="${esc(m.id)}"><div class="mrow"><span class="n">${esc(MAILKIND[m.kind] || m.kind)}</span><span class="m">to ${esc(m.to_email)}</span><span class="sp"></span>${badge(m.status === 'failed' ? 'failed' : 'retrying')}</div>
+  <div class="mrow small">${esc(m.subject)} · ${m.attempts} attempt${m.attempts === 1 ? '' : 's'}${m.last_error ? ' · ' + esc(m.last_error) : ''}</div>
+  <div class="mrow"><button class="btn sm" data-em="retry">Retry now</button><button class="btn ghost danger sm" data-em="dismiss">Dismiss</button></div></div>`;
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-em]');
+  if (!btn || !$('#view').contains(btn)) return;
+  const id = btn.closest('.mail').dataset.id;
+  if (btn.dataset.em === 'dismiss' && !confirmClick(btn)) return;
+  btn.disabled = true;
+  try {
+    if (btn.dataset.em === 'retry') { const j = await post('email-retry', { id }); toast(j.sent ? 'Email sent.' : 'Still failing: ' + (j.row?.last_error || 'unknown error'), !j.sent); }
+    else { await post('email-dismiss', { id }); toast('Dismissed.'); }
+    route();
+  } catch (err) { if (err.message !== 'Not signed in') toast(err.message, true); }
+  finally { btn.disabled = false; }
+});
+
 /* ---------- availability ---------- */
 const confirmClick = (btn) => {
   if (!btn.dataset.armed) {
@@ -290,12 +312,14 @@ async function viewAvailability() {
 /* ---------- views ---------- */
 async function viewToday() {
   const s = await api('summary');
+  const mail = s.counts.emailProblems ? (await api('emails')).rows : [];
   $('#view').innerHTML = `
     <div class="stats">
       <div class="card stat"><b>${s.counts.pending}</b><span>waiting for an answer</span></div>
       <div class="card stat"><b>${s.counts.upcoming}</b><span>upcoming calls</span></div>
       <div class="card stat"><b>${s.counts.newLeads}</b><span>new leads</span></div>
     </div>
+    ${mail.length ? `<div class="alertbox"><h2 style="margin-top:0;font-size:22px">Emails that need attention</h2><p style="margin:8px 0 12px;color:var(--mute)">These emails could not be delivered. They are retried automatically. Use Retry now once the cause is fixed (usually Gmail).</p>${mail.map(mailRow).join('')}</div>` : ''}
     <h2>Waiting for your answer</h2>${s.pending.length ? s.pending.map(bookingRow).join('') : '<p class="empty">Nothing waiting. All caught up.</p>'}
     <h2>Upcoming calls</h2>${s.upcoming.length ? s.upcoming.map(bookingRow).join('') : '<p class="empty">No calls scheduled.</p>'}`;
 }
