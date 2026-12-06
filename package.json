@@ -2,9 +2,24 @@
   "name": "clickandcraft-website",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
     "nodemailer": "^6.9.15"
+  },
+  "description": "Click & Craft studio website: online consultation booking, project briefs, and an operator admin page.",
+  "license": "MIT",
+  "author": "Deep Ghosh (front end), Subhrajit Mandal (backend)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Subhrajit-Mandal/clickandcraft-website.git"
+  },
+  "homepage": "https://ventureprojectcnk.netlify.app/",
+  "scripts": {
+    "test": "node tests/unit/unit.test.mjs",
+    "test:integration": "bash tests/integration/run.sh",
+    "test:browser": "bash tests/browser/run.sh"
   }
 }

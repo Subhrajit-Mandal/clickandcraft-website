@@ -3,9 +3,8 @@ import { json, readJson, clientIp, HttpError } from './_lib/http.js';
 import { need } from './_lib/config.js';
 import { validateLead } from './_lib/validate.js';
 import { ipHash } from './_lib/tokens.js';
-import { sendMail } from './_lib/mail.js';
+import { queueMail } from './_lib/outbox.js';
 import { operatorLead } from './_lib/templates.js';
-import { logFailures } from './_lib/notify.js';
 
 // POST /api/contact: store a website brief and email it to the studio.
 export default async (req, ctx) => {
@@ -27,8 +26,7 @@ export default async (req, ctx) => {
     }).select().single();
     if (error) throw error;
 
-    logFailures('contact', await Promise.allSettled([
-      sendMail({ to: need('OPERATOR_EMAIL'), replyTo: lead.email, ...operatorLead({ lead }) })]));
+    await queueMail('operator_lead', { to: need('OPERATOR_EMAIL'), replyTo: lead.email, ...operatorLead({ lead }) });
     return json(200, { ok: true });
   } catch (e) {
     if (e instanceof HttpError) return json(e.status, { error: e.message });

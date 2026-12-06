@@ -5,73 +5,128 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Admin · Click &amp; Craft</title>
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root{--cream:#F4EEE8;--paper:#FBF7F3;--ink:#1B0B11;--mute:#6B5B60;--line:#E2D6CC;--accent:#8B1D3D;--ok:#1f7a4d;--warn:#9a6a12;--bad:#9b2c2c}
+  :root{--cream:#F4EEE8;--paper:#FBF7F3;--ink:#1B0B11;--wine:#8C1C3C;--wine-deep:#5A0F26;--rose:#E66A8C;--blush:#F2D3DC;--mute:#75636B;--line:#E6DAD0;--ok:#1f7a4d;--warn:#9a6a12;--bad:#b3261e;--green:#7CF0A6;
+    --display:'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif;--body:'Manrope','Helvetica Neue',Arial,sans-serif}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
-  h1,h2{font-family:Georgia,'Times New Roman',serif;font-weight:normal;margin:0}
   [hidden]{display:none!important}
-  .card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
-  .brand{font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
-  button,input,select{font:inherit}
-  .btn{display:inline-block;padding:10px 18px;border:0;border-radius:999px;background:var(--ink);color:var(--cream);font-weight:600;cursor:pointer}
-  .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
-  .btn:disabled{opacity:.5;cursor:default}
-  input,select{padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-width:0}
-  /* sign-in */
-  #login{max-width:420px;margin:12vh auto;padding:0 16px}
-  #login h1{font-size:30px;margin:6px 0 10px}
-  #login form{display:grid;gap:12px;margin-top:16px}
-  .msg{padding:10px 14px;border-radius:12px;font-size:14px;margin-top:14px}
+  body{margin:0;background:var(--cream);color:var(--ink);font:500 15px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+  h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:-.035em;line-height:1;margin:0}
+  em{font-style:normal;color:var(--rose)}
+  button,input,select,textarea{font:inherit}
+  a{color:var(--wine)}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:20px 22px}
+  /* buttons: wine pills, like the site */
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border:0;border-radius:999px;background:var(--wine);color:#fff;font:700 14px var(--body);cursor:pointer;transition:transform .15s,background .15s,box-shadow .15s}
+  .btn:hover{background:#a02045;transform:translateY(-1px)}
+  .btn.ghost{background:transparent;color:var(--wine);box-shadow:inset 0 0 0 1.5px var(--wine)}
+  .btn.ghost:hover{background:var(--blush)}
+  .btn.ghost.danger{color:var(--bad);box-shadow:inset 0 0 0 1.5px var(--bad)}
+  .btn.ghost.danger:hover{background:#fbe9e7}
+  .btn:disabled{opacity:.5;cursor:default;transform:none}
+  a.btn{text-decoration:none}
+  .btn.sm{padding:7px 15px;font-size:13px}
+  input,select,textarea{padding:10px 13px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);min-width:0;font:500 14px var(--body)}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--wine);box-shadow:0 0 0 3px rgba(140,28,60,.14)}
+  /* brand lockup */
+  .brandl{display:flex;align-items:center;gap:10px;color:var(--cream);text-decoration:none}
+  .brandl img{height:34px;width:auto;display:block}
+  .brandl b{font:700 21px var(--display);letter-spacing:-.04em;line-height:1}
+  .eyebrow{display:flex;align-items:center;gap:10px;font:700 12px var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--rose)}
+  .eyebrow:before{content:'';width:28px;height:1px;background:var(--rose)}
+  /* sign-in: the site's dark hero */
+  #login{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--ink) radial-gradient(90% 70% at 88% -10%,var(--wine-deep) 0%,var(--ink) 62%);color:var(--cream)}
+  .loginbox{width:100%;max-width:440px}
+  .loginbox .brandl{margin-bottom:44px}
+  #login h1{font-size:52px;margin:16px 0 14px;color:var(--cream)}
+  #login p{color:#BDA9B1;margin:0}
+  #login form{display:grid;gap:12px;margin-top:24px}
+  #login input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:var(--cream);padding:14px 16px}
+  #login input::placeholder{color:#8f7b84}
+  #login input:focus{border-color:var(--rose);box-shadow:0 0 0 3px rgba(230,106,140,.2)}
+  #login .btn{justify-content:center;padding:14px 20px;font-size:15px}
+  .msg{padding:11px 15px;border-radius:12px;font-size:14px;margin-top:14px}
   .msg.ok{background:#e6f3ec;color:#1b5b3b}.msg.err{background:#fbe9ec;color:#8a1f3a}
-  /* app */
-  header{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:5}
-  header nav{display:flex;gap:4px;flex:1}
-  header nav a{padding:7px 14px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:600}
-  header nav a.on{background:var(--ink);color:var(--cream)}
-  header .who{font-size:13px;color:var(--mute);display:flex;gap:12px;align-items:center}
-  main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
-  .stat b{display:block;font:normal 34px Georgia,serif}.stat span{color:var(--mute);font-size:13px}
-  h2{font-size:22px;margin:26px 0 10px}
-  .bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+  #login .msg.ok{background:rgba(124,240,166,.12);color:#9ff0bd}#login .msg.err{background:rgba(230,106,140,.16);color:#ffb3c6}
+  /* app header: dark bar, glass nav pill */
+  header.top{position:sticky;top:0;z-index:5;background:var(--ink) radial-gradient(70% 220% at 90% -60%,var(--wine-deep) 0%,var(--ink) 70%);border-bottom:1px solid rgba(255,255,255,.07)}
+  header .in{max-width:1040px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:12px 20px}
+  header nav{display:flex;gap:2px;padding:4px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:999px;margin:0 auto}
+  header nav a{padding:8px 16px;border-radius:999px;color:#E9DFE3;text-decoration:none;font:700 14px var(--body);transition:background .15s}
+  header nav a:hover{background:rgba(255,255,255,.08)}
+  header nav a.on{background:var(--wine);color:#fff}
+  header .who{font-size:13px;color:#BDA9B1;display:flex;gap:12px;align-items:center}
+  header .who .btn.ghost{color:var(--cream);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.32)}
+  header .who .btn.ghost:hover{background:rgba(255,255,255,.1)}
+  main{max-width:1040px;margin:0 auto;padding:28px 20px 90px}
+  /* stats: dark cards with the wine glow */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:28px}
+  .stat{background:var(--ink) radial-gradient(120% 150% at 100% -25%,var(--wine-deep) 0%,var(--ink) 66%);border:1px solid rgba(255,255,255,.06);color:var(--cream);border-radius:20px;padding:20px 22px}
+  .stat b{display:block;font:700 46px/1 var(--display);letter-spacing:-.04em}
+  .stat:nth-child(1) b{color:var(--rose)}
+  .stat span{display:block;margin-top:8px;color:#BDA9B1;font-size:13px;font-weight:600}
+  h2{font-size:28px;margin:32px 0 14px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
   .bar input[type=search]{flex:1;min-width:180px}
-  .row{background:var(--paper);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
-  .row>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:13px 16px}
+  .row{background:var(--paper);border:1px solid var(--line);border-radius:18px;margin-bottom:10px;transition:border-color .15s,box-shadow .15s}
+  .row:hover,.row[open]{border-color:#D8BFC8}
+  .row[open]{box-shadow:0 14px 34px -22px rgba(90,15,38,.55)}
+  .row>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:14px 18px}
   .row>summary::-webkit-details-marker{display:none}
-  .row .n{font-weight:700;min-width:140px}.row .m{color:var(--mute);font-size:14px}.row .sp{flex:1}
-  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;text-transform:capitalize;background:#eee;color:#444}
-  .b-approved,.b-won{background:#e6f3ec;color:var(--ok)}.b-pending,.b-new{background:#fdf1d8;color:var(--warn)}
+  .row .n{font-weight:800;min-width:140px}.row .m{color:var(--mute);font-size:14px;font-weight:600}.row .sp{flex:1}
+  .badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;text-transform:capitalize;background:#eee;color:#444}
+  .b-approved,.b-won{background:#e3f4ea;color:var(--ok)}.b-pending,.b-new{background:var(--blush);color:var(--wine)}
+  .b-failed{background:#f3e4e4;color:var(--bad)}.b-retrying{background:var(--blush);color:var(--wine)}
+  .alertbox{background:#fff4f6;border:1.5px solid #E9B8C5;border-radius:20px;padding:18px 20px;margin-bottom:26px}
+  .mrow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:3px 0}.mail{padding:12px 16px}.mail .small{color:var(--mute);font-size:13px;word-break:break-word}
   .b-declined,.b-released,.b-expired,.b-lost{background:#f3e4e4;color:var(--bad)}.b-contacted{background:#e5ecf8;color:#2b4c8c}
-  .detail{padding:2px 16px 16px;border-top:1px solid var(--line);display:grid;grid-template-columns:140px 1fr;gap:6px 14px;font-size:14px}
-  .detail dt{color:var(--mute)}.detail dd{margin:0;word-break:break-word}.detail a{color:var(--accent)}
+  .detail{padding:4px 18px 16px;border-top:1px solid var(--line);display:grid;grid-template-columns:140px 1fr;gap:6px 14px;font-size:14px}
+  .detail dt{color:var(--mute);font-weight:600}.detail dd{margin:0;word-break:break-word}
   .empty{color:var(--mute);padding:18px 4px}
   .more{text-align:center;margin-top:16px}
-  @media(max-width:560px){.detail{grid-template-columns:1fr}.detail dt{margin-top:6px}header nav{order:3;flex-basis:100%}}
+  .act{margin:12px 18px 0;padding:15px;border:1.5px dashed #D8BFC8;border-radius:14px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;background:#fff8fa}
+  .act label,.fl{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
+  .act .hint,.tools .hint{flex-basis:100%;font-size:12.5px;color:var(--mute);margin:0}
+  .tools{padding:12px 18px 18px;display:grid;gap:10px}
+  .tools textarea{width:100%;min-height:64px;resize:vertical}
+  .tools .line{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+  .tools .line label{font-size:13px;color:var(--mute);font-weight:600}
+  .flash{font-size:13px;color:var(--ok);font-weight:700}.flash.err{color:var(--bad)}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:92vw;background:var(--ink);color:var(--cream);padding:13px 20px;border-radius:16px;font-size:14px;font-weight:600;z-index:20;box-shadow:0 12px 36px rgba(0,0,0,.3)}
+  #toast:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:10px}
+  #toast.err{background:var(--bad)}#toast.err:before{background:#fff}
+  @media(max-width:620px){.stats{grid-template-columns:repeat(3,1fr);gap:8px}.stat{padding:14px 14px}.stat b{font-size:30px!important}.stat span{font-size:11.5px;margin-top:6px}.detail{grid-template-columns:1fr}.detail dt{margin-top:6px}header nav{order:3;flex-basis:100%;justify-content:center;overflow-x:auto}#login h1{font-size:42px}}
 </style>
 </head>
 <body>
 
 <div id="login" hidden>
-  <div class="brand">Click &amp; Craft</div>
-  <h1>Studio admin</h1>
-  <p style="color:var(--mute);margin:0">Enter your email and we’ll send you a one-time sign-in link. No password needed.</p>
-  <form id="loginForm">
-    <input type="email" id="email" placeholder="you@example.com" autocomplete="email" required>
-    <button class="btn" type="submit" id="loginBtn">Email me a sign-in link</button>
-  </form>
-  <div id="loginMsg" class="msg" hidden></div>
+  <div class="loginbox">
+    <a class="brandl" href="/"><img src="assets/logo-sm.png" alt=""><b>click&amp;craft</b></a>
+    <div class="eyebrow">Studio admin</div>
+    <h1>Welcome <em>back.</em></h1>
+    <p>Enter your email and we’ll send you a one-time sign-in link. No password needed.</p>
+    <form id="loginForm">
+      <input type="email" id="email" placeholder="you@example.com" autocomplete="email" required>
+      <button class="btn" type="submit" id="loginBtn">Email me a sign-in link</button>
+    </form>
+    <div id="loginMsg" class="msg" hidden></div>
+  </div>
 </div>
 
 <div id="app" hidden>
-  <header>
-    <span class="brand">Click &amp; Craft</span>
-    <nav id="tabs"><a href="#today" data-t="today">Today</a><a href="#bookings" data-t="bookings">Bookings</a><a href="#leads" data-t="leads">Leads</a></nav>
-    <span class="who"><span id="who"></span><button class="btn ghost" id="logout" style="padding:6px 14px">Sign out</button></span>
-  </header>
+  <header class="top"><div class="in">
+    <a class="brandl" href="/" title="Back to the website"><img src="assets/logo-sm.png" alt=""><b>click&amp;craft</b></a>
+    <nav id="tabs"><a href="#today" data-t="today">Today</a><a href="#bookings" data-t="bookings">Bookings</a><a href="#leads" data-t="leads">Leads</a><a href="#availability" data-t="availability">Availability</a></nav>
+    <span class="who"><span id="who"></span><button class="btn ghost sm" id="logout">Sign out</button></span>
+  </div></header>
   <main id="view"></main>
 </div>
 
+<div id="toast" hidden role="status"></div>
 <script>
 const $ = (s, e = document) => e.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -107,12 +162,63 @@ $('#logout').addEventListener('click', async () => {
   location.hash = ''; showLogin();
 });
 
+/* ---------- actions ---------- */
+const LEAD = ['new', 'contacted', 'won', 'lost'];
+const post = (path, body) => api(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'cc-admin' }, body: JSON.stringify(body) });
+let toastT;
+function toast(m, err) { const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, err ? 7000 : 4500); }
+const flash = (row, m, err) => { const f = $('.flash', row); if (f) { f.textContent = m; f.className = 'flash' + (err ? ' err' : ''); } };
+
+// Approve / decline / delete need a second click, so nothing destructive happens by accident.
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-do]');
+  if (!btn || !$('#view').contains(btn)) return;
+  const row = btn.closest('.row'), act = btn.dataset.do, id = row.dataset.id, kind = row.dataset.kind;
+  if (['approve', 'decline', 'delete'].includes(act) && !btn.dataset.armed) {
+    btn.dataset.armed = '1'; btn.dataset.label = btn.textContent; btn.textContent = 'Click again to confirm';
+    setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; } }, 4000);
+    return;
+  }
+  if (btn.dataset.label) { btn.textContent = btn.dataset.label; delete btn.dataset.label; }
+  delete btn.dataset.armed; btn.disabled = true;
+  try {
+    if (act === 'approve' || act === 'decline') {
+      const j = await post('decide', { id, action: act, mode: $('.mode', row)?.value, time: $('.time', row)?.value });
+      toast(j.message + (j.notes?.length ? ' ' + j.notes.join(' ') : ''), !!j.notes?.some((n) => /failed|No Meet/.test(n)));
+      route();
+    } else if (act === 'delete') { await post('delete', { kind, id }); toast('Deleted permanently.'); route(); }
+    else if (act === 'note') { await post('update', { kind, id, note: $('.note', row).value }); flash(row, 'Saved ✓'); }
+  } catch (err) { if (err.message !== 'Not signed in') { flash(row, err.message, true); toast(err.message, true); } }
+  finally { btn.disabled = false; }
+});
+document.addEventListener('change', async (e) => {
+  const sel = e.target.closest('.lstatus'); if (!sel) return;
+  const row = sel.closest('.row');
+  try {
+    const j = await post('update', { kind: 'lead', id: row.dataset.id, status: sel.value });
+    const b = $('summary .badge', row); b.className = 'badge b-' + j.row.status; b.textContent = j.row.status; flash(row, 'Saved ✓');
+  } catch (err) { toast(err.message, true); }
+});
+
 /* ---------- rows ---------- */
 const dl = (pairs) => '<dl class="detail">' + pairs.filter(Boolean).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('') + '</dl>';
 
+const decidePanel = (b) => `<div class="act">
+  <label>Call via<select class="mode">${b.modes.map((m) => `<option value="${esc(m)}">${esc(MODE[m])}</option>`).join('')}</select></label>
+  <label>Start time (IST)<select class="time">${(b.options || []).map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select></label>
+  <button class="btn" data-do="approve">Approve</button><button class="btn ghost" data-do="decline">Decline</button>
+  <p class="hint">Approving releases other requests for this slot, and they get an apology with other times. The visitor is emailed either way.</p></div>`;
+
+const tools = (kind, o) => `<div class="tools">
+  <textarea class="note" maxlength="2000" placeholder="Private note (only you see this)">${esc(o.admin_note || '')}</textarea>
+  <div class="line"><button class="btn ghost sm" data-do="note">Save note</button>
+    ${kind === 'lead' ? `<label>Status <select class="lstatus">${LEAD.map((x) => `<option${x === o.status ? ' selected' : ''}>${x}</option>`).join('')}</select></label>` : ''}
+    <span class="flash"></span><span style="flex:1"></span><button class="btn ghost danger sm" data-do="delete">Delete</button></div>
+  <p class="hint">Delete permanently removes this ${kind} and its details. It can’t be undone.${kind === 'booking' && o.status === 'approved' ? ' This call is approved: deleting frees the slot but does not cancel the calendar event.' : ''}</p></div>`;
+
 function bookingRow(b) {
   const modes = b.modes.map((m) => MODE[m]).join(' · ');
-  return `<details class="row"><summary>
+  return `<details class="row" data-kind="booking" data-id="${esc(b.id)}"><summary>
     <span class="n">${esc(b.visitor_name)}</span>
     <span class="m">${esc(day(b.slot_date))} · ${esc(SLOT[b.slot])}</span>
     <span class="sp"></span>${b.call_start ? `<span class="m">${esc(when(b.call_start))}</span>` : ''}${badge(b.status)}</summary>` +
@@ -127,11 +233,10 @@ function bookingRow(b) {
       b.message && ['Message', esc(b.message).replace(/\n/g, '<br>')],
       ['Requested', esc(when(b.created_at))],
       b.decided_at && ['Decided', esc(when(b.decided_at))],
-      b.admin_note && ['Note', esc(b.admin_note)],
-    ]) + '</details>';
+    ]) + (b.status === 'pending' ? decidePanel(b) : '') + tools('booking', b) + '</details>';
 }
 function leadRow(l) {
-  return `<details class="row"><summary>
+  return `<details class="row" data-kind="lead" data-id="${esc(l.id)}"><summary>
     <span class="n">${esc(l.name)}</span><span class="m">${esc(l.brand || l.email)}</span>
     <span class="sp"></span><span class="m">${esc(when(l.created_at))}</span>${badge(l.status)}</summary>` +
     dl([
@@ -142,19 +247,79 @@ function leadRow(l) {
       l.budget && ['Budget', esc(l.budget)],
       l.launch && ['Launch', esc(l.launch)],
       l.message && ['Message', esc(l.message).replace(/\n/g, '<br>')],
-      l.admin_note && ['Note', esc(l.admin_note)],
-    ]) + '</details>';
+    ]) + tools('lead', l) + '</details>';
+}
+
+/* ---------- emails that could not be delivered ---------- */
+const MAILKIND = { operator_request: 'Booking alert', visitor_ack: 'Request receipt', visitor_approved: 'Confirmation', visitor_sorry: 'Apology', operator_reminder: 'Reminder', operator_lead: 'New brief alert' };
+const mailRow = (m) => `<div class="row mail" data-id="${esc(m.id)}"><div class="mrow"><span class="n">${esc(MAILKIND[m.kind] || m.kind)}</span><span class="m">to ${esc(m.to_email)}</span><span class="sp"></span>${badge(m.status === 'failed' ? 'failed' : 'retrying')}</div>
+  <div class="mrow small">${esc(m.subject)} · ${m.attempts} attempt${m.attempts === 1 ? '' : 's'}${m.last_error ? ' · ' + esc(m.last_error) : ''}</div>
+  <div class="mrow"><button class="btn sm" data-em="retry">Retry now</button><button class="btn ghost danger sm" data-em="dismiss">Dismiss</button></div></div>`;
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-em]');
+  if (!btn || !$('#view').contains(btn)) return;
+  const id = btn.closest('.mail').dataset.id;
+  if (btn.dataset.em === 'dismiss' && !confirmClick(btn)) return;
+  btn.disabled = true;
+  try {
+    if (btn.dataset.em === 'retry') { const j = await post('email-retry', { id }); toast(j.sent ? 'Email sent.' : 'Still failing: ' + (j.row?.last_error || 'unknown error'), !j.sent); }
+    else { await post('email-dismiss', { id }); toast('Dismissed.'); }
+    route();
+  } catch (err) { if (err.message !== 'Not signed in') toast(err.message, true); }
+  finally { btn.disabled = false; }
+});
+
+/* ---------- availability ---------- */
+const confirmClick = (btn) => {
+  if (!btn.dataset.armed) {
+    btn.dataset.armed = '1'; btn.dataset.label = btn.textContent; btn.textContent = 'Click again to confirm';
+    setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; } }, 4000);
+    return false;
+  }
+  btn.textContent = btn.dataset.label; delete btn.dataset.armed; delete btn.dataset.label; return true;
+};
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-av]');
+  if (!btn || !$('#view').contains(btn)) return;
+  if (btn.dataset.av === 'block' && !$('#bd').value) { toast('Pick a date first.', true); return; }
+  if (!confirmClick(btn)) return;
+  btn.disabled = true;
+  try {
+    if (btn.dataset.av === 'block') {
+      const j = await post('block', { date: $('#bd').value, slot: $('#bs').value || null, reason: $('#br').value });
+      const warn = j.approvedCalls?.length ? ' ⚠ ' + j.approvedCalls.map((a) => `${a.name} has an approved call (${when(a.when)}) in this block. It was not cancelled, so please contact them.`).join(' ') : '';
+      toast(j.message + warn, !!warn); route();
+    } else if (btn.dataset.av === 'unblock') { await post('unblock', { id: btn.dataset.id }); toast('Unblocked.'); route(); }
+  } catch (err) { if (err.message !== 'Not signed in') toast(err.message, true); }
+  finally { btn.disabled = false; }
+});
+const blockRow = (k) => `<div class="row" style="display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:13px 16px">
+  <span class="n">${esc(day(k.slot_date))}</span><span class="m">${k.slot ? esc(SLOT[k.slot]) : 'Whole day'}</span>${k.reason ? `<span class="m">${esc(k.reason)}</span>` : ''}
+  <span class="sp"></span><button class="btn ghost sm" data-av="unblock" data-id="${esc(k.id)}">Unblock</button></div>`;
+async function viewAvailability() {
+  const { rows } = await api('blocks');
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+  $('#view').innerHTML = `<div class="card"><h2 style="margin:0 0 12px">Block a day or slot</h2>
+    <div class="bar" style="align-items:flex-end;margin-bottom:8px">
+      <label class="fl">Date<input type="date" id="bd" min="${today}"></label>
+      <label class="fl">Applies to<select id="bs"><option value="">Whole day</option>${[1, 2, 3].map((i) => `<option value="${i}">${esc(SLOT[i])}</option>`).join('')}</select></label>
+      <label class="fl" style="flex:1;min-width:180px">Reason (optional, only you see it)<input id="br" maxlength="200" placeholder="e.g. Diwali holiday"></label>
+      <button class="btn" data-av="block">Block</button></div>
+    <p style="margin:0;font-size:12.5px;color:var(--mute)">Visitors see it as unavailable. Requests already waiting for it are released with an apology and other times. Approved calls are not cancelled, and you will be warned about them.</p></div>
+    <h2>Currently blocked</h2>${rows.length ? rows.map(blockRow).join('') : '<p class="empty">Nothing blocked. Every slot follows the normal schedule.</p>'}`;
 }
 
 /* ---------- views ---------- */
 async function viewToday() {
   const s = await api('summary');
+  const mail = s.counts.emailProblems ? (await api('emails')).rows : [];
   $('#view').innerHTML = `
     <div class="stats">
       <div class="card stat"><b>${s.counts.pending}</b><span>waiting for an answer</span></div>
       <div class="card stat"><b>${s.counts.upcoming}</b><span>upcoming calls</span></div>
       <div class="card stat"><b>${s.counts.newLeads}</b><span>new leads</span></div>
     </div>
+    ${mail.length ? `<div class="alertbox"><h2 style="margin-top:0;font-size:22px">Emails that need attention</h2><p style="margin:8px 0 12px;color:var(--mute)">These emails could not be delivered. They are retried automatically. Use Retry now once the cause is fixed (usually Gmail).</p>${mail.map(mailRow).join('')}</div>` : ''}
     <h2>Waiting for your answer</h2>${s.pending.length ? s.pending.map(bookingRow).join('') : '<p class="empty">Nothing waiting. All caught up.</p>'}
     <h2>Upcoming calls</h2>${s.upcoming.length ? s.upcoming.map(bookingRow).join('') : '<p class="empty">No calls scheduled.</p>'}`;
 }
@@ -162,12 +327,14 @@ async function viewToday() {
 function listView({ path, statuses, render, placeholder }) {
   const v = $('#view');
   v.innerHTML = `<div class="bar"><input type="search" id="q" placeholder="${esc(placeholder)}">
-    <select id="st"><option value="">All statuses</option>${statuses.map((s) => `<option>${s}</option>`).join('')}</select></div>
+    <select id="st"><option value="">All statuses</option>${statuses.map((s) => `<option>${s}</option>`).join('')}</select>
+    <a class="btn ghost sm" id="exp" download style="align-self:center">Export CSV</a></div>
     <div id="list"></div><div class="more" id="more"></div>`;
   let offset = 0, timer;
   const load = async (append) => {
     if (!append) offset = 0;
     const p = new URLSearchParams({ limit: 25, offset, q: $('#q').value, status: $('#st').value });
+    $('#exp').href = '/api/admin/export?' + new URLSearchParams({ kind: path, q: $('#q').value, status: $('#st').value });
     const j = await api(path + '?' + p);
     $('#list').insertAdjacentHTML(append ? 'beforeend' : 'afterbegin', j.rows.map(render).join(''));
     if (!append && !j.rows.length) $('#list').innerHTML = '<p class="empty">Nothing here yet.</p>';
@@ -184,6 +351,7 @@ function listView({ path, statuses, render, placeholder }) {
 const views = {
   today: viewToday,
   bookings: () => listView({ path: 'bookings', statuses: ['pending', 'approved', 'declined', 'released', 'expired'], render: bookingRow, placeholder: 'Search name, email or brand' }),
+  availability: viewAvailability,
   leads: () => listView({ path: 'leads', statuses: ['new', 'contacted', 'won', 'lost'], render: leadRow, placeholder: 'Search name, email or brand' }),
 };
 async function route() {

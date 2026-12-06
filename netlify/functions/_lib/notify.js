@@ -1,8 +1,8 @@
 import { siteUrl } from './config.js';
 import { bookableDays, nearestOpen, fmtDay, slotLabel, slotStart } from './time.js';
-import { takenSet } from './db.js';
+import { takenSet, blockedSet } from './db.js';
 import { sign } from './tokens.js';
-import { sendMail } from './mail.js';
+import { queueMail } from './outbox.js';
 import { visitorSorry } from './templates.js';
 
 const DAY = 864e5;
@@ -16,8 +16,8 @@ export function decisionLinks(b, now = new Date()) {
 
 export async function alternativesFor(b, now = new Date()) {
   const days = bookableDays(now);
-  const taken = await takenSet(days[0], days[days.length - 1]);
-  return nearestOpen(b.slot_date, b.slot, taken, now);
+  const [taken, blocked] = await Promise.all([takenSet(days[0], days[days.length - 1]), blockedSet(days[0], days[days.length - 1])]);
+  return nearestOpen(b.slot_date, b.slot, new Set([...taken, ...blocked]), now);
 }
 
 export async function sendSorry(b, reason, alts) {
@@ -27,7 +27,7 @@ export async function sendSorry(b, reason, alts) {
     url: `${siteUrl()}/?rebook=${encodeURIComponent(token)}&date=${a.ymd}&slot=${a.slot}#book`,
   }));
   const m = visitorSorry({ b, reason, alternatives });
-  return sendMail({ to: b.visitor_email, ...m });
+  return queueMail('visitor_sorry', { to: b.visitor_email, ...m });
 }
 
 export function logFailures(label, results) {
