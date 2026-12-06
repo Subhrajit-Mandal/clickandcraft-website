@@ -1,0 +1,3 @@
+// Tiny stand-in for Supabase's gateway: the supabase-js client calls /rest/v1/..., PostgREST serves /...
+import http from 'node:http';
+http.createServer((q, s) => { const p = http.request({ host: '127.0.0.1', port: Number(process.env.UPSTREAM_PORT || 3000), path: q.url.replace(/^\/rest\/v1/, ''), method: q.method, headers: q.headers }, (r) => { s.writeHead(r.statusCode, r.headers); r.pipe(s); }); q.pipe(p); }).listen(Number(process.env.PROXY_PORT || 3001), '127.0.0.1');
