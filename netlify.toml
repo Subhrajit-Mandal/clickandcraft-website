@@ -42,6 +42,25 @@
   status = 404
   force = true
 
+# Developer files in the repo root are not part of the website.
+[[redirects]]
+  from = "/tests/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/.github/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/.env.example"
+  to = "/404.html"
+  status = 404
+  force = true
+
 # Admin page: friendly URL, never cached, never indexed, never framed by another site.
 [[redirects]]
   from = "/admin"
