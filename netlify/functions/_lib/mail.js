@@ -8,6 +8,10 @@ const get = () => (transport ??= nodemailer.createTransport({
   connectionTimeout: 10000, socketTimeout: 15000,
 }));
 
-export function sendMail({ to, subject, html, text, replyTo }) {
-  return get().sendMail({ from: `"${BRAND}" <${need('GMAIL_USER')}>`, to, subject, html, text, replyTo });
+// Kept separate so tests can check exactly what is handed to the mail library.
+export const buildMessage = ({ to, subject, html, text, replyTo }) =>
+  ({ from: `"${BRAND}" <${need('GMAIL_USER')}>`, to, subject, html, text, replyTo });
+
+export function sendMail(message) {
+  return get().sendMail(buildMessage(message));
 }
