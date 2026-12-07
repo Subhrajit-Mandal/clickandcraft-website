@@ -61,6 +61,13 @@
   status = 404
   force = true
 
+# Hardening headers for every page (kept to headers the admin rule below does not also set).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+
 # Admin page: friendly URL, never cached, never indexed, never framed by another site.
 [[redirects]]
   from = "/admin"

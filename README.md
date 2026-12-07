@@ -105,7 +105,7 @@ flowchart LR
 ├── admin.html                        the operator's admin page (served at /admin)
 ├── css/, js/, assets/                styles, scripts, logo and email images
 ├── netlify/functions/
-│   ├── slots.js  book.js  contact.js  rebook.js  decision.js  admin.js   HTTP endpoints
+│   ├── slots.js  book.js  contact.js  rebook.js  decision.js  admin.js  health.js   HTTP endpoints
 │   ├── cron.js                       scheduled job (every 15 minutes)
 │   └── _lib/                         shared code: config, time rules, db, mail, outbox, templates, tokens...
 ├── db/                               SQL migrations 01 to 05, run in order
@@ -121,6 +121,7 @@ All endpoints live under `/api`.
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/slots` | Availability for the booking window: each slot is `open`, `taken` or `closed` |
+| `GET /api/health` | For uptime monitors: `200 ok`, or `503 degraded` if the database or the scheduled job is not working (see [operations guide](docs/OPERATIONS.md)) |
 | `POST /api/book` | Create a booking request |
 | `POST /api/contact` | Submit a project brief |
 | `GET /api/rebook?t=…` | Details to pre-fill the form from an apology email's link |
@@ -145,6 +146,7 @@ Created by the migrations in [`db/`](db). Run them in order and never edit one a
 | `03_admin.sql` | Private notes, `blocked_slots`, `admin_logins`, a trigger that refuses bookings on blocked slots |
 | `04_blocking.sql` | `block_slots` (block and release waiting requests in one step) |
 | `05_email_outbox.sql` | `email_outbox` and `claim_outbox` for reliable delivery |
+| `06_heartbeat.sql` | `system_heartbeat`: the scheduled job records each run so problems are noticed |
 
 Key guarantees enforced **by the database**:
 - At most one approved call per date and slot (a unique index).
@@ -161,7 +163,8 @@ Every email except the one-time admin sign-in link goes through an **outbox**. I
 - **No password to leak.** Admin sign-in uses a one-time email link (valid 15 minutes, single use). Sessions last 7 days and are revoked the moment an address leaves the allow-list.
 - **Signed links.** Approve / decline and rebook links are HMAC-signed and expire; email scanners cannot trigger them because each opens a confirmation page first.
 - **Server-side secrets.** The Supabase secret key, Gmail password and signing secrets exist only in Netlify's environment, never in the browser.
-- **Abuse protection.** A hidden honeypot field, per-email and per-IP rate limits (IP addresses are stored only as salted hashes), and input validation that also blocks email-header injection.
+- **Abuse protection.** A hidden honeypot field, per-email and per-IP rate limits (IP addresses are stored only as salted hashes), and strict input validation: only plain ASCII email addresses are accepted, and newlines are stripped, so crafted addresses and email-header injection never reach the mail library.
+- **Dependencies.** `npm audit` is clean, and Dependabot proposes updates weekly.
 - **Safe output.** All user text is escaped in pages and emails; CSV export neutralises spreadsheet formula injection.
 - **Locked-down hosting.** The admin page is not indexed or framable, and the repository's source, SQL and test files are not served publicly (see `netlify.toml`).
 - Visitors' personal data is described in the [privacy policy](privacy.html).
@@ -172,7 +175,7 @@ You need: a [Supabase](https://supabase.com) project, a Gmail account for sendin
 
 ### 1. Database
 1. Create a Supabase project (Mumbai is closest to Kolkata).
-2. In the **SQL Editor**, run `db/01_schema.sql` through `db/05_email_outbox.sql`, one at a time, in order.
+2. In the **SQL Editor**, run `db/01_schema.sql` through `db/06_heartbeat.sql`, one at a time, in order.
 3. Copy the **Project URL** and the **secret key** (Settings → API Keys).
 
 ### 2. Email
@@ -221,15 +224,18 @@ The scheduled job does not run by itself locally. Use a separate Supabase projec
 
 | Command | What it checks | Needs |
 |---|---|---|
-| `npm test` | **57 unit checks**: booking rules (IST, cutoff, window), signed links, validation, email rendering, handler guards | Node only |
-| `npm run test:integration` | **154 checks** against a real throw-away Postgres, a real PostgREST server and the real Supabase client, with Gmail faked: the whole booking flow, concurrency, blocking, the admin API, and email failure and retry | PostgreSQL 14+, [PostgREST](https://github.com/PostgREST/postgrest/releases), curl |
-| `npm run test:browser` | **68 checks** in headless Chromium against the real pages with the API mocked: booking modal, contact form, every admin screen | Python 3, `pip install playwright`, `python3 -m playwright install chromium` |
+| `npm test` | **115 unit checks**: booking rules (IST, cutoff, window), signed links, strict email validation, the mail library's real output, the Google Calendar / Meet calls (network faked), email rendering, handler guards | Node only |
+| `npm run test:integration` | **190 checks** against a real throw-away Postgres, a real PostgREST server and the real Supabase client, with Gmail faked: the whole booking flow, concurrency, blocking, the admin API, email failure and retry, health and heartbeat, reminders through the scheduled job, rate limits, and clean error pages when the database is down | PostgreSQL 14+, [PostgREST](https://github.com/PostgREST/postgrest/releases), curl |
+| `npm run test:browser` | **78 checks** in headless Chromium against the real pages with the API mocked: booking modal, contact form, every admin screen | Python 3, `pip install playwright`, `python3 -m playwright install chromium` |
 
 CI runs `npm test` on every push ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 What the tests cannot cover: real Gmail and Outlook rendering of the emails, and live Google Calendar. Check those by hand after a deploy.
 
 ## Running the studio
+
+For monitoring, secret rotation, the incident table and a go-live checklist, see the **[operations guide](docs/OPERATIONS.md)**.
+
 
 The admin page has five areas:
 - **Today:** requests waiting for an answer, upcoming calls, new leads, and any emails that failed to send.

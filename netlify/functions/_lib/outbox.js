@@ -41,7 +41,7 @@ export async function queueMail(kind, { to, replyTo, subject, html, text }) {
 export async function processOutbox(limit = 25) {
   const sb = db();
   const { data: due, error } = await sb.rpc('claim_outbox', { p_limit: limit });
-  if (error) { console.error('[outbox] claim failed:', error.message); return { sent: 0, failed: 0 }; }
+  if (error) { console.error('[outbox] claim failed:', error.message); return { sent: 0, failed: 0, error: error.message }; }
   let sent = 0, failed = 0;
   for (const row of due ?? []) {
     try {
@@ -59,5 +59,6 @@ export async function processOutbox(limit = 25) {
 // Housekeeping: finished messages hold personal data, so don't keep them forever.
 export async function purgeOutbox(days = 30) {
   const cutoff = new Date(Date.now() - days * 864e5).toISOString();
-  await db().from('email_outbox').delete().lt('created_at', cutoff).in('status', ['sent', 'failed']);
+  const { error } = await db().from('email_outbox').delete().lt('created_at', cutoff).in('status', ['sent', 'failed']);
+  return error ? error.message : null;
 }

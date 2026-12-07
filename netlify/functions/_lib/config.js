@@ -11,6 +11,7 @@ export const CALL_MINUTES = 30;
 export const STEP_MINUTES = 15;
 export const REMINDER_HOURS = 2;    // mirrors claim_reminders() in the database
 export const BRAND = 'Click & Craft';
+export const JOB_STALE_MINUTES = 40;   // the job runs every 15 minutes; two missed runs counts as stopped
 
 export function need(key) {
   const v = process.env[key];

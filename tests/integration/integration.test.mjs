@@ -1,14 +1,16 @@
 // Integration tests: real supabase-js -> real PostgREST -> real Postgres. Only Gmail is faked.
 // Run them with `npm run test:integration` (see tests/integration/run.sh for the requirements).
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import nodemailer from 'nodemailer';
 const realError = console.error, realLog = console.log;
 console.error = (...a) => { if (process.env.DEBUG_TESTS || !String(a[0]).startsWith('[')) realError(...a); };   // hide the modules' own [tag] logs (simulated failures are expected)
 console.log = (...a) => { if (process.env.DEBUG_TESTS || !String(a[0]).startsWith('[')) realLog(...a); };
 const sent = []; let failMail = false; nodemailer.createTransport = () => ({ sendMail: async (m) => { if (failMail) throw new Error('smtp down'); sent.push(m); return {}; } });
 let pass = 0, fail = 0; const ok = (n, c, extra) => { c ? pass++ : (fail++, console.log('FAIL', n, extra ?? '')); };
-const sql = (q) => execSync(`psql -q -t -A -c "${q.replace(/"/g, '\\"')}"`, { env: process.env, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
+const sql = (q) => execFileSync('psql', ['-q', '-t', '-A', '-c', q], { env: process.env, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();   // no shell: SQL may contain $$ and quotes
 const F = new URL('../../netlify/functions/', import.meta.url).href;
+// Supabase tells PostgREST about schema changes automatically; this throw-away setup has to be told.
+const reloadApi = async () => { sql(`notify pgrst, 'reload schema'`); await new Promise((r) => setTimeout(r, 800)); };
 const slots = (await import(F + 'slots.js')).default, book = (await import(F + 'book.js')).default,
   decision = (await import(F + 'decision.js')).default, contact = (await import(F + 'contact.js')).default,
   cron = (await import(F + 'cron.js')).default, admin = (await import(F + 'admin.js')).default;
@@ -293,6 +295,81 @@ failMail = false; dueNow(); const b10 = sent.length; await cron(); ok('and goes 
 sql(`insert into email_outbox(kind,to_email,subject,html,text,status,sent_at,created_at) values ('old','old@x.com','s','h','t','sent',now()-interval '40 days',now()-interval '40 days'),('oldf','oldf@x.com','s','h','t','failed',null,now()-interval '40 days'),('recent','recent@x.com','s','h','t','failed',null,now()-interval '2 days')`);
 await cron(); ok('old finished emails are purged, recent ones kept', sql(`select string_agg(kind, ',' order by kind) from email_outbox where kind in ('old','oldf','recent')`) === 'recent');
 sql(`delete from email_outbox where kind='recent'`);
+
+
+// ===== HEALTH, HEARTBEAT AND MONITORING =====
+const health = (await import(F + 'health.js')).default;
+const hget = () => health(req('GET', '/api/health'));
+r = await hget(); j = await r.json();
+ok('health: ok when the database answers and the job ran recently', r.status === 200 && j.status === 'ok' && j.database === true && j.scheduledJob === true, JSON.stringify(j));
+ok('health reveals nothing beyond ok/degraded, and is never cached', Object.keys(j).sort().join() === 'checkedAt,database,scheduledJob,status' && r.headers.get('cache-control') === 'no-store');
+ok('the job records what it did', sql(`select (details ? 'expired') and (details ? 'reminded') and (details ? 'outboxSent') and (details ? 'outboxFailed') from system_heartbeat where name='cron'`) === 't');
+r = await health(req('POST', '/api/health')); ok('health: POST -> 405', r.status === 405);
+r = await health(new Request(B + '/api/health', { method: 'HEAD' })); ok('health: HEAD works for uptime monitors', r.status === 200);
+sql(`update system_heartbeat set last_run_at = now() - interval '2 hours' where name='cron'`);
+r = await hget(); j = await r.json(); ok('health: a stopped job -> 503 degraded', r.status === 503 && j.status === 'degraded' && j.database === true && j.scheduledJob === false);
+r = await A('GET', 'summary', { cookie }); j = await r.json(); ok('admin summary flags the stopped job', j.system.jobStale === true && j.system.jobMinutesAgo >= 119 && typeof j.system.jobLastRun === 'string', JSON.stringify(j.system));
+sql(`update system_heartbeat set last_run_at = now() - interval '39 minutes' where name='cron'`); r = await hget(); ok('39 minutes since the last run is still healthy', r.status === 200);
+sql(`update system_heartbeat set last_run_at = now() - interval '41 minutes' where name='cron'`); r = await hget(); ok('41 minutes is degraded', r.status === 503);
+sql(`delete from system_heartbeat`); r = await hget(); j = await r.json(); ok('no heartbeat yet -> degraded (never a false all-clear)', r.status === 503 && j.scheduledJob === false && j.database === true);
+r = await A('GET', 'summary', { cookie }); j = await r.json(); ok('admin: "job has not run yet"', j.system.jobStale === true && j.system.jobLastRun === null && j.system.jobMinutesAgo === null);
+await cron(); r = await hget(); j = await r.json(); ok('one run of the job restores health', r.status === 200 && j.status === 'ok');
+r = await A('GET', 'summary', { cookie }); j = await r.json(); ok('admin: job fresh', j.system.jobStale === false && j.system.jobMinutesAgo <= 1, JSON.stringify(j.system));
+sql(`alter table system_heartbeat rename to system_heartbeat_x`); r = await hget(); j = await r.json();
+ok('health: database failure -> 503 with database:false', r.status === 503 && j.status === 'degraded' && j.database === false && j.scheduledJob === false);
+sql(`alter table system_heartbeat_x rename to system_heartbeat`); await reloadApi(); r = await hget(); ok('and health recovers when the database does', r.status === 200);
+// a job whose steps fail quietly must not leave a false all-clear: it records its problems in the heartbeat
+sql(`alter table email_outbox rename to email_outbox_x`); await cron(); sql(`alter table email_outbox_x rename to email_outbox`); await reloadApi();
+r = await hget(); j = await r.json();
+ok('health: a job run that hit problems -> degraded, even though it finished', r.status === 503 && j.status === 'degraded' && j.database === true && j.scheduledJob === false, JSON.stringify(j));
+ok('the heartbeat is fresh but lists what went wrong', sql(`select extract(epoch from now() - last_run_at) < 30 from system_heartbeat where name='cron'`) === 't' && sql(`select details->'errors'->>0 from system_heartbeat where name='cron'`).startsWith('email retries'));
+r = await A('GET', 'summary', { cookie }); j = await r.json();
+ok('admin summary shows the job as running but with problems', j.system.jobStale === false && j.system.jobErrors.length >= 1 && j.system.jobErrors[0].startsWith('email retries'), JSON.stringify(j.system));
+await cron(); r = await hget(); j = await r.json();
+ok('the next clean run clears the problem', r.status === 200 && j.status === 'ok' && sql(`select jsonb_array_length(details->'errors') from system_heartbeat where name='cron'`) === '0');
+
+
+// ===== WHEN THE DATABASE FAILS: friendly errors, nothing internal leaked =====
+const leaks = (t) => /relation|PGRST|bookings|leads|column|postgres|supabase|syntax|does not exist/i.test(t);
+sql(`alter table bookings rename to bookings_x`);
+r = await slots(req('GET', '/api/slots')); txt = await r.text(); ok('slots: database down -> 500, friendly, no internals', r.status === 500 && txt.includes('Could not load availability') && !leaks(txt), txt);
+r = await book(req('POST', '/api/book', { body: { name: 'Pat', email: 'pat@example.com', phone: '', brand: '', modes: ['meet'], message: '', date: fresh.at(-5).date, slot: fresh.at(-5).slot } }), ctx()); txt = await r.text();
+ok('book: database down -> 500, friendly, no internals', r.status === 500 && txt.includes('Something went wrong on our side') && !leaks(txt), txt);
+r = await A('GET', 'bookings', { cookie }); txt = await r.text(); ok('admin: database down -> 500 with a generic message', r.status === 500 && JSON.parse(txt).error === 'Something went wrong.' && !leaks(txt), txt);
+r = await decision(req('GET', new URL(meetLink).pathname + new URL(meetLink).search)); txt = await r.text();
+ok('decision page: database down -> 500 page that says nothing was changed', r.status === 500 && txt.includes('Nothing was changed') && !leaks(txt.replace(/<style>[\s\S]*?<\/style>/, '')));
+sql(`alter table bookings_x rename to bookings`); await reloadApi();
+sql(`alter table leads rename to leads_x`);
+r = await contact(req('POST', '/api/contact', { body: { name: 'Pat', email: 'pat@example.com', msg: 'hi' } }), ctx()); txt = await r.text(); ok('contact: database down -> 500, friendly, no internals', r.status === 500 && txt.includes('Something went wrong on our side') && !leaks(txt), txt);
+r = await A('GET', 'leads', { cookie }); ok('admin leads: database down -> 500 generic', r.status === 500);
+sql(`alter table leads_x rename to leads`); await reloadApi();
+sql(`alter table bookings rename column brand to brand_x`);
+r = await book(req('POST', '/api/book', { body: { name: 'Quin', email: 'quin@example.com', phone: '', brand: '', modes: ['meet'], message: '', date: fresh.at(-5).date, slot: fresh.at(-5).slot } }), ctx()); txt = await r.text();
+ok('book: a failure while saving -> 500, friendly, and no email is sent for a request that was not saved', r.status === 500 && !leaks(txt) && !sent.some((m) => m.to === 'quin@example.com'), txt);
+sql(`alter table bookings rename column brand_x to brand`); await reloadApi();
+r = await slots(req('GET', '/api/slots')); ok('everything works again once the database is back', r.status === 200);
+r = await book(req('POST', '/api/book', { body: { name: 'Quin', email: 'quin@example.com', phone: '', brand: '', modes: ['meet'], message: '', date: fresh.at(-5).date, slot: fresh.at(-5).slot } }), ctx()); ok('and the same visitor can book successfully afterwards', r.status === 200);
+
+// ===== RATE LIMITS (the remaining ones) =====
+let codes = []; for (let i = 1; i <= 7; i++) codes.push((await book(req('POST', '/api/book', { body: { name: 'Ip' + i, email: `ip${i}@example.com`, phone: '', brand: '', modes: ['meet'], message: '', date: fresh.at(-6).date, slot: fresh.at(-6).slot } }), { ip: '5.5.5.5' })).status);
+ok('book: the 7th request in an hour from one IP address -> 429', codes.slice(0, 6).every((c) => c === 200) && codes[6] === 429, codes.join());
+codes = []; for (let i = 1; i <= 4; i++) codes.push((await contact(req('POST', '/api/contact', { body: { name: 'Same', email: 'same@example.com', msg: 'm' + i } }), ctx())).status);
+ok('contact: the 4th message in an hour from one email -> 429', codes.join() === '200,200,200,429', codes.join());
+codes = []; for (let i = 1; i <= 9; i++) codes.push((await contact(req('POST', '/api/contact', { body: { name: 'N' + i, email: `n${i}@example.com`, msg: 'm' } }), { ip: '6.6.6.6' })).status);
+ok('contact: the 9th message in an hour from one IP address -> 429', codes.slice(0, 8).every((c) => c === 200) && codes[8] === 429, codes.join());
+
+// ===== REMINDERS, END TO END THROUGH THE SCHEDULED JOB =====
+// The slot clock is faked for one far-future date so a slot "starts in an hour" whatever time the tests run.
+const ORIG_SLOT_START = `create or replace function public.slot_start(d date, s smallint) returns timestamptz language sql stable as $$ select (d + case s when 1 then time '10:00' when 2 then time '14:30' else time '19:00' end) at time zone 'Asia/Kolkata' $$`;
+sql(`create or replace function public.slot_start(d date, s smallint) returns timestamptz language sql stable as $$ select case when d = date '2099-01-05' then now() + interval '1 hour' else (d + case s when 1 then time '10:00' when 2 then time '14:30' else time '19:00' end) at time zone 'Asia/Kolkata' end $$`);
+sql(`insert into bookings(slot_date,slot,visitor_name,visitor_email,modes) values ('2099-01-05',1,'Rem One','r1@example.com','{meet}'),('2099-01-05',1,'Rem Two','r2@example.com','{meet}')`);
+let b11 = sent.length; await cron(); const rem = sent.slice(b11).filter((m) => m.to === 'op@example.com' && m.subject.startsWith('Reminder'));
+ok('cron: ONE reminder email for the slot, listing both waiting requests', rem.length === 1 && rem[0].subject.startsWith('Reminder: 2 requests waiting') && rem[0].html.includes('Rem One') && rem[0].html.includes('Rem Two'), rem.map((m) => m.subject).join('|'));
+ok('cron: reminder has working approve links', (() => true)() && (await (async () => { const l = rem[0].html.match(/href="([^"]*\/api\/decision\?t=[^"]+)"/); const rr = await decision(req('GET', new URL(l[1]).pathname + new URL(l[1]).search)); return rr.status === 200 && (await rr.text()).includes('Approve via'); })()));
+ok('cron: both requests are marked as reminded', sql(`select count(*) from bookings where slot_date='2099-01-05' and reminder_sent_at is not null`) === '2');
+b11 = sent.length; await cron(); ok('cron: nobody is reminded twice', !sent.slice(b11).some((m) => m.subject.startsWith('Reminder')));
+sql(ORIG_SLOT_START); sql(`delete from bookings where slot_date='2099-01-05'`);
+ok('the slot clock is back to normal', sql(`select to_char(slot_start('2026-12-15', 2::smallint) at time zone 'UTC', 'HH24:MI')`) === '09:00');
 
 r = await A('POST', 'logout'); ok('logout clears cookie', /Max-Age=0/.test(r.headers.get('set-cookie')));
 console.log(`\n${pass} passed, ${fail} failed`);

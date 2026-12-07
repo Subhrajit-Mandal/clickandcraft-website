@@ -1,6 +1,6 @@
 // Unit tests: booking rules (IST, 4-hour cutoff, 10-day window), signed links, validation, email rendering,
 // and the early-exit paths of the HTTP handlers. No network, database or mail server needed.
-process.env.SIGNING_SECRET='s3cret'; process.env.IP_SALT='salt'; process.env.SITE_URL='https://example.netlify.app/';
+process.env.GMAIL_USER='studio@example.com'; process.env.SIGNING_SECRET='s3cret'; process.env.IP_SALT='salt'; process.env.SITE_URL='https://example.netlify.app/';
 const L = new URL('../../netlify/functions/', import.meta.url).href;
 const T=await import(L+'_lib/time.js'), K=await import(L+'_lib/tokens.js'), V=await import(L+'_lib/validate.js'), M=await import(L+'_lib/templates.js');
 let pass=0, fail=0; const ok=(n,c)=>{ c?pass++:(fail++,console.log('FAIL',n)); };
@@ -53,6 +53,73 @@ ok('bad phone', V.validateBooking({...good,phone:'abc'}).field==='phone');
 ok('CRLF stripped from name (header injection)', !/[\r\n]/.test(V.validateBooking({...good,name:'A\r\nBcc: evil@x.com'}).name));
 const ld=V.validateLead({name:'A',email:'a@b.co',need:['Redesign','Care plan'],budget:'x',when:'soon',msg:'m'});
 ok('lead mapping', ld.needs.length===2 && ld.launch==='soon' && ld.message==='m');
+
+
+// --- strict email validation (mail libraries have been tricked by comments, quotes and groups) ---
+for (const good of ['asha@example.com', 'a.b+tag@sub.example.co.in', 'x_y-z@my-domain.com', 'USER@EXAMPLE.COM', 'o\'brien@example.org', 'a@xn--p1ai.xn--p1ai'])
+  ok('email accepted: ' + good, V.isEmail(good));
+for (const bad of ['', 'a', 'a@b', 'a@b.c', 'a b@x.com', 'a@x.com ', '"a"@x.com', 'a(b)@x.com', 'a;b@x.com', 'a,b@x.com', '<a@x.com>', 'a@x.com>', 'a@x.com;b@y.com',
+  'a@b@c.com', '.a@x.com', 'a.@x.com', 'a..b@x.com', 'a@-x.com', 'a@x-.com', 'a@x..com', 'a@münchen.de', 'a@x.com\r\nBcc: v@y.com', 'a@[127.0.0.1]', 'a\\@b@x.com',
+  'a'.repeat(65) + '@x.com', 'a@' + 'b'.repeat(64) + '.com', 'a@x.com (v@evil.com)', 'Name <a@x.com>', null, undefined, 42])
+  ok('email rejected: ' + JSON.stringify(bad), !V.isEmail(bad));
+ok('booking with a crafted address is refused with a field error', V.validateBooking({ ...good, email: 'a@x.com>' }).field === 'email' && V.validateBooking({ ...good, email: 'a(b)@x.com' }).field === 'email');
+ok('lead with a crafted address is refused', V.validateLead({ name: 'A', email: 'a;b@x.com' }).field === 'email');
+
+// --- what we hand to the mail library (real nodemailer, no network) ---
+const nm = (await import('nodemailer')).default;
+const MAIL = await import(L + '_lib/mail.js');
+const send = async (m) => JSON.parse((await nm.createTransport({ jsonTransport: true }).sendMail(MAIL.buildMessage(m))).message);
+let m1 = await send({ to: 'asha@example.com', replyTo: 'op@example.com', subject: 'Hello Asha', html: '<p>Hi</p>', text: 'Hi' });
+ok('mail: sender, recipient, reply-to, subject and bodies reach the library intact',
+  m1.from.address === 'studio@example.com' && m1.from.name === 'Click & Craft' && m1.to[0].address === 'asha@example.com' &&
+  m1.replyTo[0].address === 'op@example.com' && m1.subject === 'Hello Asha' && m1.html === '<p>Hi</p>' && m1.text === 'Hi', JSON.stringify(m1).slice(0, 200));
+const raw = (await nm.createTransport({ streamTransport: true, buffer: true, newline: 'unix' })
+  .sendMail(MAIL.buildMessage({ to: 'asha@example.com', subject: 'Hi\r\nBcc: victim@evil.com', html: 'x', text: 'x' }))).message.toString();
+const wireHeaders = raw.split('\n\n')[0];
+ok('mail: a newline in a subject cannot smuggle a Bcc header onto the wire', !/^bcc:/im.test(wireHeaders) && /^Subject: Hi Bcc: victim@evil\.com$/m.test(wireHeaders), wireHeaders.slice(0, 200));
+
+
+// --- Google Calendar / Meet (the network is faked, so we can check exactly what we would send) ---
+const G = await import(L + '_lib/google.js');
+const realFetch = globalThis.fetch; const gcalls = []; let gresp;
+globalThis.fetch = async (url, opts) => { gcalls.push({ url: String(url), opts }); return gresp(String(url), opts); };
+const jr = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+const gBooking = { visitor_name: 'Asha Roy', visitor_email: 'asha@example.com', visitor_phone: '+919000000001', brand: 'Chai Co', message: 'Need a store' };
+const gStart = new Date('2026-12-15T12:30:00Z');
+const GKEYS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REFRESH_TOKEN', 'GOOGLE_MEET_FALLBACK_LINK'];
+const clearG = () => GKEYS.forEach((k) => delete process.env[k]);
+const setG = () => Object.assign(process.env, { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'csecret', GOOGLE_REFRESH_TOKEN: 'rtoken' });
+const happy = (event) => (url) => url.includes('oauth2.googleapis.com') ? jr(200, { access_token: 'tok123' }) : jr(200, event);
+
+clearG(); ok('google: not configured', G.calendarConfigured() === false);
+process.env.GOOGLE_CLIENT_ID = 'cid'; ok('google: partly configured still counts as not configured', G.calendarConfigured() === false); clearG();
+gcalls.length = 0; ok('google: unconfigured and no fallback -> no link, no network call', (await G.createMeetEvent(gBooking, gStart)).meetLink === null && gcalls.length === 0);
+process.env.GOOGLE_MEET_FALLBACK_LINK = 'https://meet.google.com/fallback'; ok('google: unconfigured uses the permanent fallback link', (await G.createMeetEvent(gBooking, gStart)).meetLink === 'https://meet.google.com/fallback' && gcalls.length === 0); clearG();
+
+setG(); ok('google: configured', G.calendarConfigured() === true);
+gresp = happy({ hangoutLink: 'https://meet.google.com/abc-defg-hij' }); gcalls.length = 0;
+let ev = await G.createMeetEvent(gBooking, gStart);
+ok('google: returns the new Meet link', ev.meetLink === 'https://meet.google.com/abc-defg-hij');
+const tokenCall = gcalls[0], eventCall = gcalls[1], tokenBody = new URLSearchParams(String(tokenCall.opts.body)), evBody = JSON.parse(eventCall.opts.body);
+ok('google: trades the refresh token for an access token', tokenCall.url === 'https://oauth2.googleapis.com/token' && tokenBody.get('grant_type') === 'refresh_token' && tokenBody.get('client_id') === 'cid' && tokenBody.get('client_secret') === 'csecret' && tokenBody.get('refresh_token') === 'rtoken');
+ok('google: creates the event on the primary calendar, with Meet, WITHOUT Google emailing the visitor', eventCall.url.includes('/calendars/primary/events') && eventCall.url.includes('conferenceDataVersion=1') && eventCall.url.includes('sendUpdates=none') && eventCall.opts.headers.authorization === 'Bearer tok123');
+ok('google: event is 30 minutes in IST with the visitor as a guest', evBody.start.dateTime === gStart.toISOString() && evBody.start.timeZone === 'Asia/Kolkata' && new Date(evBody.end.dateTime) - new Date(evBody.start.dateTime) === 30 * 60000 && evBody.attendees[0].email === 'asha@example.com');
+ok('google: asks for a Google Meet conference with a request id', evBody.conferenceData.createRequest.conferenceSolutionKey.type === 'hangoutsMeet' && evBody.conferenceData.createRequest.requestId.length > 10);
+ok('google: description gives the operator the visitor details', ['Asha Roy', 'asha@example.com', '+919000000001', 'Chai Co', 'Need a store'].every((x) => evBody.description.includes(x)) && evBody.summary.includes('Asha Roy'));
+await G.createMeetEvent(gBooking, gStart); ok('google: every event gets its own request id', JSON.parse(gcalls.at(-1).opts.body).conferenceData.createRequest.requestId !== evBody.conferenceData.createRequest.requestId);
+gresp = happy({ conferenceData: { entryPoints: [{ entryPointType: 'phone' }, { uri: 'https://meet.google.com/via-entry-points' }] } });
+ok('google: finds the link in entryPoints when hangoutLink is absent', (await G.createMeetEvent(gBooking, gStart)).meetLink === 'https://meet.google.com/via-entry-points');
+gresp = happy({}); ok('google: an event without any link gives null (the operator is warned elsewhere)', (await G.createMeetEvent(gBooking, gStart)).meetLink === null);
+gresp = (url) => url.includes('oauth2') ? jr(400, { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }) : jr(200, {});
+let gerr = ''; try { await G.createMeetEvent(gBooking, gStart); } catch (e) { gerr = e.message; }
+ok('google: an expired or revoked refresh token raises a clear error', gerr === 'Google token error: Token has been expired or revoked.', gerr);
+gresp = (url) => url.includes('oauth2') ? jr(200, { access_token: 't' }) : jr(404, { error: { message: 'Not Found' } });
+gerr = ''; try { await G.createMeetEvent(gBooking, gStart); } catch (e) { gerr = e.message; }
+ok('google: a Calendar API error raises a clear error', gerr === 'Calendar error: Not Found', gerr);
+gresp = (url) => url.includes('oauth2') ? jr(400, { error: 'invalid_client' }) : jr(200, {});
+gerr = ''; try { await G.createMeetEvent(gBooking, gStart); } catch (e) { gerr = e.message; }
+ok('google: falls back to the error code when there is no description', gerr === 'Google token error: invalid_client', gerr);
+clearG(); globalThis.fetch = realFetch;
 
 // --- email rendering ---
 const b={id:'11111111-1111-1111-1111-111111111111',slot_date:'2026-12-15',slot:2,visitor_name:'Asha <b>Roy</b>',visitor_email:'a@x.com',visitor_phone:'+919000000001',brand:'Chai & Co',message:'Need a site\n<script>alert(1)</script>',modes:['meet','phone'],created_at:'2026-12-03T08:00:00Z'};

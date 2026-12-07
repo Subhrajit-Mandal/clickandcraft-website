@@ -2,7 +2,15 @@ import { MODES } from './config.js';
 
 const oneLine = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
 const multiLine = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, max);
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// Deliberately strict: plain ASCII addresses only. Comments, quotes, groups and angle brackets are valid
+// in the email standard but are exactly what mail libraries have been tricked by, so we never accept them.
+const EMAIL_LOCAL = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/;
+const EMAIL_DOMAIN = /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+(?:[A-Za-z]{2,24}|xn--[A-Za-z0-9-]{1,59})$/;
+export function isEmail(v) {
+  const s = String(v ?? '');
+  const at = s.lastIndexOf('@');
+  return at > 0 && s.indexOf('@') === at && s.length <= 254 && at <= 64 && EMAIL_LOCAL.test(s.slice(0, at)) && EMAIL_DOMAIN.test(s.slice(at + 1));
+}
 
 export function cleanPhone(v) {
   const p = String(v ?? '').replace(/[\s().-]/g, '');
@@ -13,7 +21,7 @@ function common(b) {
   const name = oneLine(b.name, 100);
   if (!name) return { error: 'Please tell us your name.', field: 'name' };
   const email = oneLine(b.email, 254).toLowerCase();
-  if (!EMAIL.test(email)) return { error: 'That email address doesn’t look right.', field: 'email' };
+  if (!isEmail(email)) return { error: 'That email address doesn’t look right.', field: 'email' };
   const rawPhone = oneLine(b.phone, 30);
   const phone = rawPhone ? cleanPhone(rawPhone) : null;
   if (rawPhone && !phone) return { error: 'That phone number doesn’t look right.', field: 'phone' };

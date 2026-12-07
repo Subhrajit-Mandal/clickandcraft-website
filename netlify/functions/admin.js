@@ -1,6 +1,7 @@
 import { db, countSince, getBooking } from './_lib/db.js';
 import { json, html, readJson, clientIp, esc, HttpError } from './_lib/http.js';
 import { siteUrl } from './_lib/config.js';
+import { JOB_STALE_MINUTES } from './_lib/config.js';
 import { istDate, timeOptions, isValidDate, isSunday, addDays, fmtDay, slotLabel } from './_lib/time.js';
 import { sign, verify, ipHash } from './_lib/tokens.js';
 import { isAllowed, requireAdmin, sessionCookie, clearCookie } from './_lib/session.js';
@@ -88,14 +89,19 @@ async function verifyPost(req) {
 // ---------- read-only data ----------
 async function summary() {
   const sb = db();
-  const [up, pend, nPend, nLeads, nMail] = (await Promise.all([
+  const [up, pend, nPend, nLeads, nMail, beat] = (await Promise.all([
     sb.from('bookings').select(BOOKING_COLS).eq('status', 'approved').gte('call_start', new Date().toISOString()).order('call_start').limit(30),
     sb.from('bookings').select(BOOKING_COLS).eq('status', 'pending').gte('slot_date', istDate()).order('slot_date').order('slot').order('created_at').limit(50),
     sb.from('bookings').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.from('leads').select('id', { count: 'exact', head: true }).eq('status', 'new'),
     emailProblems(sb.from('email_outbox').select('id', { count: 'exact', head: true })),
+    sb.from('system_heartbeat').select('last_run_at,details').eq('name', 'cron').maybeSingle(),
   ])).map(must);
-  return json(200, { upcoming: up.data, pending: withOptions(pend.data), counts: { pending: nPend.count, newLeads: nLeads.count, upcoming: up.data.length, emailProblems: nMail.count } });
+  const last = beat.data?.last_run_at ?? null;
+  const minutes = last ? Math.floor((Date.now() - new Date(last).getTime()) / 60000) : null;
+  return json(200, { upcoming: up.data, pending: withOptions(pend.data), counts: { pending: nPend.count, newLeads: nLeads.count, upcoming: up.data.length, emailProblems: nMail.count },
+    system: { jobLastRun: last, jobMinutesAgo: minutes, jobStale: minutes === null || minutes >= JOB_STALE_MINUTES,
+      jobErrors: beat.data?.details?.errors ?? [] } });
 }
 
 async function listBookings(url) {

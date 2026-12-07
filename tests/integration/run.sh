@@ -28,6 +28,7 @@ cleanup() {
   rm -rf "$WORK"
 }
 trap cleanup EXIT
+trap 'exit 130' INT TERM HUP   # Ctrl-C or a timeout also stops the database and servers cleanly
 
 as_pg "'$PGBIN/initdb' -D '$WORK/data' -A trust -U postgres" >/dev/null
 as_pg "'$PGBIN/pg_ctl' -D '$WORK/data' -o '-p $PGPORT -k $WORK' -l '$WORK/pg.log' -w start" >/dev/null
